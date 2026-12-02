@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>乙女5カウンター</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0}
+/* 業火と緋色の甲冑。上に判定（設定1〜6の帯）、中はタブ別のタップカウンター、下に取り消しと−モード */
+:root{
+  --bg:#f5efed; --panel:#ffffff; --line:#e2d6d3; --fg:#241619; --muted:#6f5c60;
+  --ember:#c2410c; --ember-soft:#fbe5d6; --hi:#9f1239; --good:#2f7d4f; --warn:#b0412e; --bar:#e6dcda;
+  --display:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#170f11; --panel:#221619; --line:#3d2b2f; --fg:#f2e7e9; --muted:#b39fa4;
+  --ember:#fb8a4c; --ember-soft:#3d2219; --hi:#f47fa6; --good:#5fc48a; --warn:#ec7b66; --bar:#3a2a2e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#170f11; --panel:#221619; --line:#3d2b2f; --fg:#f2e7e9; --muted:#b39fa4;
+  --ember:#fb8a4c; --ember-soft:#3d2219; --hi:#f47fa6; --good:#5fc48a; --warn:#ec7b66; --bar:#3a2a2e; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 40px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding-top:12px;padding-bottom:84px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line);
+  margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:8px max(16px,env(safe-area-inset-left,0px))}
+.topin{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+.toprow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h1{font-family:var(--display);font-size:19px;margin:0;font-weight:800;letter-spacing:.04em}
+h1 span{color:var(--ember)}
+.hi{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700;font-size:13px}
+.hi b{font-family:var(--display);font-weight:800;font-size:24px;color:var(--ember)}
+.mini{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+.mini div{font-size:11px;text-align:center;font-variant-numeric:tabular-nums;color:var(--muted);border-radius:4px;padding:1px 0;background:var(--bg)}
+.mini div.dead{text-decoration:line-through;opacity:.5}
+.mini div.best{background:var(--ember-soft);color:var(--fg);font-weight:700}
+nav.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+nav.tabs button{min-width:0;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:6px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+nav.tabs button[aria-selected="true"]{background:var(--hi);border-color:var(--hi);color:var(--panel)}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
+h2{font-size:14px;margin:0;color:var(--hi);letter-spacing:.04em;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+h2 small{font-weight:400;color:var(--muted);font-size:12px;letter-spacing:0}
+.inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.inputs label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+.inputs input{font:inherit;font-size:18px;font-variant-numeric:tabular-nums;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+@media (min-width:520px){.grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tile{position:relative;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:8px 10px;min-height:62px;text-align:left;font:inherit;color:var(--fg);cursor:pointer;
+  display:flex;flex-direction:column;justify-content:space-between;gap:2px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.tile:active{transform:scale(.97)}
+.tile:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+.tile .nm{font-size:12.5px;line-height:1.3;font-weight:500}
+.tile .ct{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.tile .rt{position:absolute;right:8px;bottom:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tile.conf{border-color:var(--ember)}
+.tile.conf .rt{color:var(--ember);font-weight:700}
+.tile.info .nm::after{content:" ※";color:var(--muted)}
+.tile.flash{background:var(--ember-soft)}
+body.minus .tile{border-style:dashed;border-color:var(--warn)}
+.note{font-size:12px;color:var(--muted);margin:0}
+.bars{display:flex;flex-direction:column;gap:6px}
+.barrow{display:grid;grid-template-columns:3.2em 1fr 3.6em;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.track{height:14px;background:var(--bar);border-radius:4px;overflow:hidden}
+.fill{height:100%;background:var(--hi);border-radius:4px;opacity:.75}
+.barrow.best .fill{background:var(--ember);opacity:1}
+.barrow.dead{opacity:.45}
+.big{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.big div{display:flex;flex-direction:column}
+.big span{font-size:12px;color:var(--muted)}
+.big b{font-family:var(--display);font-weight:800;font-size:30px;font-variant-numeric:tabular-nums}
+.big b.acc{color:var(--ember)}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left;white-space:normal}
+th{font-weight:500;color:var(--muted);font-size:12px}
+.pill{display:inline-block;font-size:11px;border-radius:999px;padding:0 7px;border:1px solid var(--line);color:var(--muted)}
+.pill.up{color:var(--good);border-color:var(--good)}
+.pill.dn{color:var(--warn);border-color:var(--warn)}
+.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:1px solid var(--line);
+  padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bbin{max-width:640px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
+.chip:disabled{opacity:.4}
+.chip[aria-pressed="true"]{background:var(--hi);border-color:var(--hi);color:var(--panel)}
+.cycrow{display:flex;flex-wrap:wrap;gap:6px}
+.cyc{font-size:13px;border-radius:6px;padding:3px 8px;background:var(--bg);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.cyc.now{border-color:var(--ember);font-weight:700}
+.cyc em{font-style:normal;color:var(--ember)}
+.tile.win{border-color:var(--hi)}
+.tile:disabled{opacity:.4}
+td small{color:var(--muted)}
+nav.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.bbin button{font:inherit;font-weight:700;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:10px 6px;cursor:pointer}
+.bbin button:disabled{opacity:.4}
+#minusBtn[aria-pressed="true"]{background:var(--warn);border-color:var(--warn);color:var(--panel)}
+.danger{font:inherit;font-size:13px;border:1px solid var(--warn);color:var(--warn);background:transparent;border-radius:8px;padding:8px 12px;cursor:pointer;align-self:flex-start}
+.danger.armed{background:var(--warn);color:var(--panel)}
+ul.src{margin:0;padding-left:1.2em;font-size:12px;color:var(--muted)}
+ul.src a{color:var(--hi)}
+@media (prefers-reduced-motion:reduce){.tile:active{transform:none}}
+</style>
+
+</head><body>
+<header class="top"><div class="topin">
+  <div class="toprow"><h1>乙女<span>5</span>カウンター</h1><span class="hi">設定4以上 <b id="hiTop">--</b></span></div>
+  <div class="mini" id="mini"></div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+</div></header>
+
+<div class="wrap" id="app"></div>
+<div class="bottombar"><div class="bbin">
+  <button id="undoBtn" disabled>取り消し</button>
+  <button id="minusBtn" aria-pressed="false">−モード</button>
+</div></div>
+
+<script>
+(function(){
+'use strict';
+const SS=[1,2,3,4,5,6];
+const norm=a=>{const t=a.reduce((x,y)=>x+y,0);return a.map(v=>t?v/t:0);};
+
+/* ---------- 解析値（なな徹・一撃・パチーモで一致している数値） ---------- */
+const AT ={1:1/359.5,2:1/350.8,3:1/332.5,4:1/302.8,5:1/281.0,6:1/262.9};   // AT初当り（乙女ボーナス込み）
+const BON={1:1/21206.7,2:1/15648.9,3:1/13143.5,4:1/8143.4,5:1/6427.6,6:1/5502.7}; // 戦国乙女ボーナス
+const BONC={};SS.forEach(s=>BONC[s]=BON[s]/AT[s]);                        // 初当りのうちボーナスになる割合
+const OA ={1:.203,2:.214,3:.232,4:.247,5:.252,6:.257};                      // 0pt到達時の乙女アタック当選率
+const KAWA1=1/36.8; // 強カワチャンス 設定1（前兆除く）。2〜6は未判明なので計算には使わない
+
+/* ---------- ゴエモンボイス（エンディング中のレア役でPUSH） ---------- */
+// 出現率は非公表。示唆の向きだけ使う仮置きの表（設定1〜6の相対値）
+const GV=[
+ ['g_def','なんとかなるっしょ！','デフォルト',[60,60,60,60,60,60]],
+ ['g_odd','感謝、感謝！','奇数示唆',[12,8,12,8,12,8]],
+ ['g_even','怪しい…！','偶数示唆',[8,12,8,12,8,12]],
+ ['g_hw','どーよ？あたしも中々いけてるっしょ','高設定 弱',[5,5,5.5,6.5,7,7.5]],
+ ['g_hs','きゅい～ん♪','高設定 強',[1,1.2,1.5,2.2,2.8,3.5]]];
+const GVT={};SS.forEach(s=>{const r=norm(GV.map(v=>v[3][s-1]));GVT[s]={};GV.forEach((v,i)=>GVT[s][v[0]]=r[i]);});
+
+/* ---------- 周期ごとの当選率 [1周期目, 2周期目, 3〜5周期目]（6周期目は天井なので使わない） ---------- */
+// 設定1は解析値（1・2周期目 約40%、3周期目以降 30%以上）。設定6は実戦値（一撃ショールーム23件＋ユーザー実戦 11/30 16件）。
+// 設定2〜5は直線で補間。推定を含むので重み0.4。
+const CY1=[.40,.40,.32], CY6=[.48,.55,.45];
+const CYC={};SS.forEach(s=>CYC[s]=CY1.map((v,i)=>v+(CY6[i]-v)*(s-1)/5));
+const cIdx=n=>n<=2?n-1:2;
+// 設定が分かった日の周期ログ [当選G, 周期到達pt, 当選の仕方, 備考]。how: cycle=周期で当選 / oa=乙女アタック / cz=CZ・フリーズ等 / bon=乙女ボーナス
+const KNOWN=[{s:6,date:'11/30',oa:[3,23],hits:[[307,'200,400','cycle','投資11k、しえん、本能寺○'],[163,'200','cycle','カンスケモード'],[43,'','cz','CZ'],[167,'200','cycle',''],
+ [289,'100,300','cycle','しえん○、自力'],[312,'200,300,400,600','cycle','しえん×、ゴエモンモード'],[53,'50','cycle',''],[106,'200','cycle','しえん、非自力'],
+ [188,'200,250','cycle',''],[352,'200,250,300','cycle','しえん、ヒデヨシモード'],[125,'200','cycle',''],[415,'200,250,450','cycle',''],[243,'200','cycle',''],
+ [725,'200,250,450,650,850','cycle',''],[230,'200,500','cycle',''],[257,'200,250','cycle','ノブナガモード'],[125,'200','cycle','']]}];
+const knownLog=k=>k.hits.map(([g,p,how,note])=>({g,how,note,cy:p?p.split(',').map(x=>({pt:+x,sh:0})):[]}));
+function cycStats(log){
+  const r={reach:[0,0,0,0,0,0],win:[0,0,0,0,0,0],sh:{lo:[0,0],hi:[0,0]},pt1:{}};
+  log.forEach(h=>{h.cy.forEach((c,i)=>{if(i>5)return;r.reach[i]++;if(h.how==='cycle'&&i===h.cy.length-1)r.win[i]++;
+      if(c.sh){const b=i<2?r.sh.lo:r.sh.hi;b[0]++;if(c.sh===2)b[1]++;}});
+    if(h.cy[0]&&h.cy[0].pt){r.pt1[h.cy[0].pt]=(r.pt1[h.cy[0].pt]||0)+1;}});
+  return r;}
+const KSTAT=cycStats(knownLog(KNOWN[0]));
+
+/* ---------- 確定・否定（下限より低い設定を消すだけ） [キー, 表示名, 以上, 否定, 示唆] ---------- */
+const CONF=[
+ ['g_n2','なになに、気になるー？',0,[2],'2否定'],['g_n3','ちょ～っとホンキ出しちゃおっかな？',0,[3],'3否定'],
+ ['g_2','さんきゅ～！',2,[],'2以上'],['g_3','ご機嫌っしょ！',3,[],'3以上'],['g_4','攻めどきっしょ！',4,[],'4以上'],
+ ['g_5','気分アゲアゲだし！',5,[],'5以上'],['g_6','戦乱に忍ぶ深紅の影、石川ゴエモン！',6,[],'6'],
+ ['s_ka','スタンプ「可」',2,[],'2以上'],['s_kichi','スタンプ「吉」',3,[],'3以上'],['s_ryo','スタンプ「良」',4,[],'4以上'],
+ ['s_yu','スタンプ「優」',5,[],'5以上'],['s_kyoku','スタンプ「極」',6,[],'6'],
+ ['m222','222枚OVER',2,[],'2以上'],['m333','333枚OVER',3,[],'3以上'],['m444','444枚OVER',4,[],'4以上'],['m555','555枚OVER',5,[],'5以上'],['m666','666枚OVER',6,[],'6'],
+ ['e_gold','乙女集合（金背景）',2,[],'2以上'],['e_red','乙女集合（赤背景）なのに天国じゃなかった',4,[],'4以上'],
+ ['e_four','乙女4人（イエヤス・シンゲン・カンスケ・ヨシモト）なのに通常Aだった',4,[],'4以上'],
+ ['haruru','ハルルナPUSH',4,[],'4以上'],
+ ['n_blue','凪「一味違いますね」（青）',2,[],'2以上'],['n_green','凪「何やら不思議な気配です！」（緑）',3,[],'3以上'],
+ ['n_red','凪「良い予感がします…！」（赤）',4,[],'4以上'],['n_silver','凪「遊び尽くしちゃいましょう！」（銀）',5,[],'5以上'],
+ ['n_gold','凪「お肉～♪お肉～♪」（金）',6,[],'6']];
+const CMAP={};CONF.forEach(c=>CMAP[c[0]]=c);
+
+/* ---------- 計算 ---------- */
+const W={hit:1,bon:.7,oa:1,cyc:.4,voice:.4};
+const FNAME={hit:'AT初当り',bon:'初当りのうち乙女ボーナス',oa:'0pt到達時の乙女アタック',cyc:'周期ごとの当選（実戦値）',voice:'ゴエモンボイス（仮置き）'};
+const EPS=1e-9;
+const bin=(k,n,p)=>{if(n<=0)return 0;p=Math.min(Math.max(p,EPS),1-EPS);return k*Math.log(p)+(n-k)*Math.log(1-p);};
+function normalG(st){const T=+st.total||0,N=+st.normal||0;return N>0?{n:N,est:false}:(T>0?{n:Math.round(T*.63),est:true}:{n:0,est:false});}
+function factors(st,opt){
+  const c=st.c,g=k=>c[k]||0,f={},H=g('at')+g('bon'),N=normalG(st).n;
+  if(N>0) f.hit=s=>bin(H,N,AT[s]);
+  if(H>0) f.bon=s=>bin(g('bon'),H,BONC[s]);
+  if(g('pt0')>0) f.oa=s=>bin(Math.min(g('oa'),g('pt0')),g('pt0'),OA[s]);
+  if(opt.cyc&&st.log&&st.log.some(h=>h.cy.length)) f.cyc=s=>st.log.reduce((a,h)=>{const n=h.cy.length;
+      for(let i=0;i<n&&i<5;i++){const won=h.how==='cycle'&&i===n-1;a+=bin(won?1:0,1,CYC[s][cIdx(i+1)]);}return a;},0);
+  if(opt.voice){let n=0;GV.forEach(v=>n+=g(v[0]));if(n) f.voice=s=>GV.reduce((a,v)=>a+g(v[0])*Math.log(GVT[s][v[0]]),0);}
+  return f;
+}
+function alive(st){const a={};SS.forEach(s=>a[s]=true);
+  for(const k in CMAP){if(!(st.c[k]>0))continue;const [,,lo,den]=CMAP[k];SS.forEach(s=>{if(s<lo||den.includes(s))a[s]=false;});}
+  if(!SS.some(s=>a[s])) SS.forEach(s=>a[s]=true); return a;}
+function posterior(st,opt,only){
+  const f=factors(st,opt),a=alive(st),lp={};
+  SS.forEach(s=>{let x=0;for(const k in f){if(only&&k!==only)continue;x+=W[k]*f[k](s);}lp[s]=a[s]||only?x:-Infinity;});
+  const m=Math.max(...SS.map(s=>lp[s]));const e=SS.map(s=>isFinite(lp[s])?Math.exp(lp[s]-m):0);const p=norm(e);
+  const P={};SS.forEach((s,i)=>P[s]=p[i]);return {P,alive:a,hi:P[4]+P[5]+P[6],keys:Object.keys(f)};
+}
+
+/* ---------- 状態 ---------- */
+const KEY='otome5-counter-v1';
+const newCur=()=>({cy:[],mode:'',g:''});
+const blank=()=>({total:'',normal:'',c:{},tab:'normal',log:[],cur:newCur()});
+let st=blank();
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.c)st=Object.assign(blank(),s);}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}};
+const undo=[];let minus=false;
+const snap=()=>{undo.push(JSON.stringify({c:st.c,log:st.log,cur:st.cur}));if(undo.length>60)undo.shift();};
+const OPT={voice:true,cyc:true},OPT0={voice:false,cyc:false};
+
+const TABS=[['normal','通常時'],['cycle','周期'],['ending','ボイス'],['conf','確定系'],['result','判定']];
+const $=id=>document.getElementById(id);
+const app=$('app');
+const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+function tile(key,label,extra){
+  extra=extra||{};const n=st.c[key]||0;const cls=['tile'];if(extra.conf)cls.push('conf');if(extra.info)cls.push('info');
+  return `<button class="${cls.join(' ')}" data-k="${key}" id="t_${key}"><span class="nm">${esc(label)}</span><span class="ct">${n}</span>${extra.rt?`<span class="rt">${esc(extra.rt)}</span>`:''}</button>`;
+}
+const frac=(k,n)=>n>0&&k>0?'1/'+(n/k).toFixed(1):'--';
+const pct=(k,n)=>n>0?(100*k/n).toFixed(1)+'%':'--';
+
+function viewNormal(){
+  const c=st.c,g=k=>c[k]||0,H=g('at')+g('bon'),NG=normalG(st);
+  return `<section class="card"><h2>ゲーム数</h2>
+  <div class="inputs"><label for="total">総ゲーム数<input id="total" inputmode="numeric" value="${esc(st.total)}" placeholder="例 4500"></label>
+  <label for="normal">通常時ゲーム数<input id="normal" inputmode="numeric" value="${esc(st.normal)}" placeholder="分からなければ空欄"></label></div>
+  ${NG.est?`<p class="note">通常G未入力なので、総G×0.63＝${NG.n}Gで計算中（ざっくり値）。</p>`:''}</section>
+  <section class="card"><h2>初当り <small>AT初当りは乙女ボーナスを除いて数える</small></h2>
+  <div class="grid">${tile('at','AT初当り（ボーナス以外）',{rt:'合計 '+frac(H,NG.n)})}${tile('bon','戦国乙女ボーナス',{rt:H?pct(g('bon'),H)+' / 初当り':''})}</div>
+  <p class="note">AT初当り 設定1 1/359.5 → 設定6 1/262.9。ボーナスは初当りのうち 設定1 1.7% → 設定6 4.8%。</p></section>
+  <section class="card"><h2>乙女アタック <small>巫女ポイント0pt到達時</small></h2>
+  <div class="grid">${tile('pt0','0pt到達')}${tile('oa','乙女アタック当選',{rt:pct(g('oa'),g('pt0'))})}</div>
+  <p class="note">当選率 20.3 / 21.4 / 23.2 / 24.7 / 25.2 / 25.7%。ストラップ「カンスケ」滞在中と、リールロック2段階からの突入は数えない。</p></section>
+  <section class="card"><h2>参考カウント <small>※は計算に使わない（設定2〜6の数値が未判明）</small></h2>
+  <div class="grid g3">${tile('kawa','強カワチャンス',{info:1,rt:frac(g('kawa'),NG.n)})}${tile('sp_nobu','ストラップ ノブナガ',{info:1})}${tile('sp_goe','ストラップ ゴエモン',{info:1})}${tile('sp_hide','ストラップ ヒデヨシ',{info:1})}${tile('honno','本能寺の変（AT中）',{info:1})}</div>
+  <p class="note">強カワチャンスは設定1が1/36.8（前兆G除く）。実戦では設定4〜6で1/58.7〜1/42.6（前兆込み）。ストラップ3キャラ・本能寺の変は「設定差あり」とだけ判明。ストラップは周期タブで当選時に選んでも数えられる。</p></section>`;
+}
+const MODES=[['','なし'],['sp_nobu','ノブナガ'],['sp_goe','ゴエモン'],['sp_hide','ヒデヨシ'],['kansuke','カンスケ'],['yoshiteru','ヨシテル']];
+const MODE_NM={};MODES.forEach(([k,l])=>MODE_NM[k]=l);
+const HOW_NM={cycle:'周期',oa:'乙女アタック',cz:'CZ・フリーズ等',bon:'乙女ボーナス'};
+const PTS=[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900];
+const SH_NM=['','紫炎×','紫炎○'];
+function viewCycle(){
+  const cur=st.cur,n=cur.cy.length,S=cycStats(st.log),last=cur.cy[n-1];
+  const cyChips=n?cur.cy.map((c,i)=>`<span class="cyc${i===n-1?' now':''}">${i+1}周期 ${c.pt||'?'}pt${c.sh?` <em>${SH_NM[c.sh]}</em>`:''}</span>`).join(''):'<span class="note">まだ周期に到達していない</span>';
+  const pr=(k,m)=>m?(100*k/m).toFixed(0)+'%':'--';
+  const ref=i=>`${(CY1[cIdx(i+1)]*100).toFixed(0)}%`;
+  const rows=[0,1,2,3,4].map(i=>`<tr><td>${i+1}周期</td><td>${S.win[i]}/${S.reach[i]}</td><td><b>${pr(S.win[i],S.reach[i])}</b></td><td>${ref(i)}${i>=2?'+':''}</td><td>${pr(KSTAT.win[i],KSTAT.reach[i])} <small>(${KSTAT.win[i]}/${KSTAT.reach[i]})</small></td></tr>`).join('');
+  const ptK=Object.keys(S.pt1).sort((a,b)=>a-b);
+  const hist=st.log.map((h,i)=>`<tr><td>${i+1}</td><td>${esc(h.g||'')}</td><td>${h.cy.map(c=>(c.pt||'?')+(c.sh?SH_NM[c.sh].slice(2):'')).join('・')||'—'}</td><td>${h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how]}</td><td>${esc(MODE_NM[h.mode]&&h.mode?MODE_NM[h.mode]:'')}</td></tr>`).reverse().join('');
+  return `<section class="card"><h2>いまの初当りまで <small>${st.log.length+1}回目</small></h2>
+  <div class="cycrow">${cyChips}</div>
+  <p class="note">周期に到達したら、到達したポイントを押す。</p>
+  <div class="chips">${PTS.map(p=>`<button class="chip" data-act="pt" data-v="${p}">${p}</button>`).join('')}<button class="chip" data-act="pt" data-v="0">不明</button></div>
+  <div class="chips"><button class="chip" data-act="sh" ${n?'':'disabled'}>紫炎：${last&&last.sh?SH_NM[last.sh]:'なし'}</button><button class="chip" data-act="popcy" ${n?'':'disabled'}>最後の周期を消す</button></div>
+  <p class="note">紫炎は「なし → 紫炎×（外れ）→ 紫炎○（当選）」の順に切り替わる。いま表示中の最後の周期に付く。</p>
+  <div class="chips"><span class="note">ストラップ：</span>${MODES.map(([k,l])=>`<button class="chip" data-act="mode" data-v="${k}" aria-pressed="${cur.mode===k}">${l}</button>`).join('')}</div>
+  <div class="inputs"><label for="curG">当選G数（任意）<input id="curG" inputmode="numeric" value="${esc(cur.g)}" placeholder="例 307"></label></div>
+  <div class="grid">
+   <button class="tile win" data-act="win" data-v="cycle" ${n?'':'disabled'}><span class="nm">この周期で当選</span><span class="ct">${n?n+'周期目':'--'}</span></button>
+   <button class="tile win" data-act="win" data-v="oa"><span class="nm">乙女アタックで当選</span><span class="ct">AT</span></button>
+   <button class="tile win" data-act="win" data-v="cz"><span class="nm">CZ・フリーズ等で当選</span><span class="ct">AT</span></button>
+   <button class="tile win" data-act="win" data-v="bon"><span class="nm">乙女ボーナス</span><span class="ct">BN</span></button></div>
+  <p class="note">当選を押すと記録して、AT初当り（ボーナスなら乙女ボーナス）を1つ足す。ストラップを選んでいればその回数も足す。</p></section>
+  <section class="card"><h2>周期ごとの当選率 <small>今日の記録</small></h2>
+  <div class="tblwrap"><table><tr><th>周期</th><th>当選/到達</th><th>今日</th><th>設定1 解析</th><th>設定6 実戦 ${KNOWN[0].date}</th></tr>${rows}</table></div>
+  <p class="note">設定6の目安は一撃ショールームとこの日の実戦を合わせて 1周期目48%・2周期目55%・3周期目以降45% と置いて計算（重み0.4）。6周期目は天井なので使わない。</p></section>
+  <section class="card"><h2>紫炎 <small>3周期目以降の突入率に設定差あり（数値は未判明）</small></h2>
+  <div class="tblwrap"><table><tr><th></th><th>発生</th><th>うち当選</th><th>到達周期数</th></tr>
+  <tr><td>1・2周期目</td><td>${S.sh.lo[0]}</td><td>${S.sh.lo[1]}</td><td>${S.reach[0]+S.reach[1]}</td></tr>
+  <tr><td>3周期目以降</td><td>${S.sh.hi[0]}</td><td>${S.sh.hi[1]}</td><td>${S.reach.slice(2).reduce((a,b)=>a+b,0)}</td></tr></table></div>
+  <p class="note">設定1の紫炎のAT期待度は61.4%（周期天井込み）。設定別の突入率が出たら計算に入れる。</p></section>
+  <section class="card"><h2>1周期目の到達pt</h2>
+  <p class="note">${ptK.length?ptK.map(k=>`${k}pt：${S.pt1[k]}回`).join('　'):'まだ記録なし'}</p>
+  <p class="note">設定6（${KNOWN[0].date}）：${Object.keys(KSTAT.pt1).sort((a,b)=>a-b).map(k=>`${k}pt ${KSTAT.pt1[k]}回`).join('　')}</p></section>
+  <section class="card"><h2>今日の履歴 <small>${st.log.length}件</small></h2>
+  ${hist?`<div class="tblwrap"><table><tr><th>#</th><th>G数</th><th>到達pt</th><th>当選</th><th>ストラップ</th></tr>${hist}</table></div><button class="danger" data-act="poplog">最後の1件を消す</button>`:'<p class="note">当選を押すとここに並ぶ。</p>'}</section>`;
+}
+function cycAct(a,v){
+  const cur=st.cur;
+  if(a==='pt'){snap();cur.cy.push({pt:+v,sh:0});}
+  else if(a==='sh'){if(!cur.cy.length)return;snap();const c=cur.cy[cur.cy.length-1];c.sh=(c.sh+1)%3;}
+  else if(a==='popcy'){if(!cur.cy.length)return;snap();cur.cy.pop();}
+  else if(a==='mode'){cur.mode=v;}
+  else if(a==='win'){if(v==='cycle'&&!cur.cy.length)return;snap();
+    st.log.push({g:cur.g,cy:cur.cy,how:v,mode:cur.mode});
+    const k=v==='bon'?'bon':'at';st.c[k]=(st.c[k]||0)+1;
+    if(cur.mode&&cur.mode.startsWith('sp_'))st.c[cur.mode]=(st.c[cur.mode]||0)+1;
+    st.cur=newCur();}
+  else if(a==='poplog'){if(!st.log.length)return;snap();st.log.pop();}
+  save();render();
+}
+function viewEnding(){
+  return `<section class="card"><h2>ゴエモンボイス <small>エンディング中のレア役でPUSH</small></h2>
+  <div class="grid">${GV.map(v=>tile(v[0],v[1],{rt:v[2]})).join('')}</div>
+  <p class="note">この5種は出現率が非公表。示唆の向き（奇数・偶数・高設定）だけを仮置きの比率で使い、重みは0.4。判定タブでボイスなしの結果も並べて見られる。</p></section>
+  <section class="card"><h2>確定・否定ボイス</h2>
+  <div class="grid">${CONF.filter(c=>c[0][0]==='g').map(c=>tile(c[0],c[1],{conf:1,rt:c[4]})).join('')}</div></section>`;
+}
+function viewConf(){
+  const grp=(t,pre,note)=>`<section class="card"><h2>${t}${note?` <small>${note}</small>`:''}</h2><div class="grid">${CONF.filter(c=>pre.some(p=>c[0].startsWith(p))).map(c=>tile(c[0],c[1],{conf:1,rt:c[4]})).join('')}</div></section>`;
+  return grp('ボーナス終了画面のスタンプ',['s_'],'示唆内容は推察を含む')+grp('獲得枚数表示',['m'],'従来機種を参考にした値')+
+    grp('AT終了画面',['e_'],'天国・通常Aが判明してから押す')+grp('その他',['haruru','n_'],'凪のセリフは1000Gごとに切り替わる');
+}
+function viewResult(r,r0){
+  const a=r.alive,best=SS.reduce((b,s)=>r.P[s]>r.P[b]?s:b,1);
+  const bars=SS.map(s=>`<div class="barrow${s===best?' best':''}${a[s]?'':' dead'}"><span>設定${s}</span><div class="track"><div class="fill" style="width:${(r.P[s]*100).toFixed(1)}%"></div></div><span style="text-align:right">${(r.P[s]*100).toFixed(1)}%</span></div>`).join('');
+  const f=factors(st,OPT);
+  const rows=Object.keys(f).map(k=>{const p=posterior(st,OPT,k).hi;const cls=p>.55?'up':p<.45?'dn':'';
+    return `<tr><td>${FNAME[k]}</td><td>${W[k]}</td><td><span class="pill ${cls}">${(p*100).toFixed(0)}%</span></td></tr>`;}).join('');
+  const kills=SS.filter(s=>!a[s]);
+  const conf=CONF.filter(c=>st.c[c[0]]>0).map(c=>`${c[1]}（${c[4]}）`);
+  return `<section class="card"><h2>判定</h2>
+  <div class="big"><div><span>設定4以上</span><b class="acc">${(r.hi*100).toFixed(0)}%</b></div><div><span>周期・ボイスなし</span><b>${(r0.hi*100).toFixed(0)}%</b></div><div><span>一番高い</span><b>設定${best}</b></div></div>
+  <div class="bars">${bars}</div>
+  ${conf.length?`<p class="note">確定・否定：${esc(conf.join('、'))}${kills.length?' → 設定'+kills.join('・')+'を除外':''}</p>`:''}
+  </section>
+  <section class="card"><h2>要素ごとの見え方 <small>その要素だけで見た設定4以上の確率</small></h2>
+  ${rows?`<div class="tblwrap"><table><tr><th>要素</th><th>重み</th><th>4以上</th></tr>${rows}</table></div>`:'<p class="note">まだデータがない。通常時タブでゲーム数と初当りを入れると出る。</p>'}
+  <p class="note">ホールの設定配分は均等として計算。AT初当りは公表値ではなく解析サイトの値なので、極端な判定は確定系と合わせて見る。</p></section>
+  <section class="card"><h2>出どころ</h2><ul class="src">
+  <li><a href="https://nana-press.com/kaiseki/machine/1160/37314/" target="_blank" rel="noopener">なな徹 設定判別まとめ</a>・<a href="https://nana-press.com/kaiseki/machine/1160/36410/" target="_blank" rel="noopener">スペック</a></li>
+  <li><a href="https://1geki.jp/slot/l_otome5/0/" target="_blank" rel="noopener">一撃 設定差・設定判別</a></li>
+  <li><a href="https://pachimo.altema.jp/lotome5settei" target="_blank" rel="noopener">パチーモ 設定差一覧</a></li></ul></section>
+  <section class="card"><h2>リセット</h2><p class="note">全カウントとゲーム数を消す。</p><button class="danger" id="resetBtn">データを全部消す</button></section>`;
+}
+
+function render(){
+  const r=posterior(st,OPT),r0=posterior(st,OPT0);
+  $('hiTop').textContent=(r.hi*100).toFixed(0)+'%';
+  const best=SS.reduce((b,s)=>r.P[s]>r.P[b]?s:b,1);
+  $('mini').innerHTML=SS.map(s=>`<div class="${r.alive[s]?'':'dead'}${s===best?' best':''}">${s}:${(r.P[s]*100).toFixed(0)}</div>`).join('');
+  $('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${st.tab===k}" data-tab="${k}">${l}</button>`).join('');
+  app.innerHTML=st.tab==='normal'?viewNormal():st.tab==='cycle'?viewCycle():st.tab==='ending'?viewEnding():st.tab==='conf'?viewConf():viewResult(r,r0);
+  $('undoBtn').disabled=!undo.length;
+}
+function bump(k){
+  snap();
+  st.c[k]=Math.max(0,(st.c[k]||0)+(minus?-1:1));save();render();
+  const el=$('t_'+k);if(el){el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),180);el.focus({preventScroll:true});}
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab]');if(t){st.tab=t.dataset.tab;save();render();window.scrollTo(0,0);return;}
+  const k=e.target.closest('[data-k]');if(k){bump(k.dataset.k);return;}
+  const ac=e.target.closest('[data-act]');if(ac&&!ac.disabled){cycAct(ac.dataset.act,ac.dataset.v);return;}
+  if(e.target.closest('#undoBtn')){if(undo.length){Object.assign(st,JSON.parse(undo.pop()));save();render();}return;}
+  if(e.target.closest('#minusBtn')){minus=!minus;document.body.classList.toggle('minus',minus);$('minusBtn').setAttribute('aria-pressed',minus);return;}
+  const rb=e.target.closest('#resetBtn');
+  if(rb){if(rb.classList.contains('armed')){snap();st=Object.assign(blank(),{tab:'normal'});save();render();}
+    else{rb.classList.add('armed');rb.textContent='もう一度押すと消す';setTimeout(()=>{if(rb.isConnected){rb.classList.remove('armed');rb.textContent='データを全部消す';}},3000);}}
+});
+document.addEventListener('change',e=>{if(e.target.id==='curG'){st.cur.g=e.target.value.replace(/[^0-9]/g,'');save();return;}
+  if(e.target.id==='total'||e.target.id==='normal'){st[e.target.id]=e.target.value.replace(/[^0-9]/g,'');save();render();}});
+render();
+})();
+</script>
+</body></html>
