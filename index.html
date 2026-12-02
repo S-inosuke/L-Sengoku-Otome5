@@ -103,6 +103,13 @@ nav.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 ul.src{margin:0;padding-left:1.2em;font-size:12px;color:var(--muted)}
 ul.src a{color:var(--hi)}
 @media (prefers-reduced-motion:reduce){.tile:active{transform:none}}
+.shotbtn{font:inherit;font-weight:700;font-size:14px;border-radius:10px;border:1px solid var(--ember);background:var(--ember);color:var(--panel);padding:10px 14px;cursor:pointer;align-self:flex-start}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;
+  padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheetin{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.sheet img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;-webkit-touch-callout:default}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap}
+.sheet .row button,.sheet .row a{font:inherit;font-weight:700;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:10px 14px;cursor:pointer;text-decoration:none}
 </style>
 
 </head><body>
@@ -113,6 +120,11 @@ ul.src a{color:var(--hi)}
 </div></header>
 
 <div class="wrap" id="app"></div>
+<div class="sheet" id="sheet" hidden><div class="sheetin">
+  <div class="row"><button id="shareBtn" hidden>共有・保存</button><a id="dlLink" download="otome5.png" href="#">ダウンロード</a><button id="closeSheet">閉じる</button></div>
+  <p class="note">保存できないときは、画像を長押し（パソコンは右クリック）して保存してください。</p>
+  <img id="shotImg" alt="ここまでの遊技データをまとめた画像">
+</div></div>
 <div class="bottombar"><div class="bbin">
   <button id="undoBtn" disabled>取り消し</button>
   <button id="minusBtn" aria-pressed="false">−モード</button>
@@ -317,7 +329,8 @@ function viewResult(r,r0){
     return `<tr><td>${FNAME[k]}</td><td>${W[k]}</td><td><span class="pill ${cls}">${(p*100).toFixed(0)}%</span></td></tr>`;}).join('');
   const kills=SS.filter(s=>!a[s]);
   const conf=CONF.filter(c=>st.c[c[0]]>0).map(c=>`${c[1]}（${c[4]}）`);
-  return `<section class="card"><h2>判定</h2>
+  return `<button class="shotbtn" id="shotBtn">ここまでのデータを画像で保存</button>
+  <section class="card"><h2>判定</h2>
   <div class="big"><div><span>設定4以上</span><b class="acc">${(r.hi*100).toFixed(0)}%</b></div><div><span>周期・ボイスなし</span><b>${(r0.hi*100).toFixed(0)}%</b></div><div><span>一番高い</span><b>設定${best}</b></div></div>
   <div class="bars">${bars}</div>
   ${conf.length?`<p class="note">確定・否定：${esc(conf.join('、'))}${kills.length?' → 設定'+kills.join('・')+'を除外':''}</p>`:''}
@@ -358,6 +371,74 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{if(e.target.id==='curG'){st.cur.g=e.target.value.replace(/[^0-9]/g,'');save();return;}
   if(e.target.id==='total'||e.target.id==='normal'){st[e.target.id]=e.target.value.replace(/[^0-9]/g,'');save();render();}});
+/* ---------- データを1枚の画像にまとめる ---------- */
+const IF='"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif',ID='"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif';
+const IC={bg:'#f5efed',panel:'#ffffff',fg:'#241619',mu:'#6f5c60',em:'#c2410c',hi:'#9f1239',line:'#e2d6d3',bar:'#e6dcda'};
+function drawShot(ctx){
+  const r=posterior(st,OPT),r0=posterior(st,OPT0),S=cycStats(st.log),g=k=>st.c[k]||0,NG=normalG(st),H=g('at')+g('bon');
+  const WD=1080,P=56,IN=WD-P*2;let y=P;
+  const font=(sz,w,f)=>{ctx.font=`${w||400} ${sz}px ${f||IF}`;};
+  const text=(t,x,yy,sz,col,w,al,f)=>{font(sz,w,f);ctx.fillStyle=col||IC.fg;ctx.textAlign=al||'left';ctx.fillText(t,x,yy);};
+  const wrap=(t,x,sz,col,maxW,lh)=>{font(sz);ctx.fillStyle=col||IC.fg;ctx.textAlign='left';let line='';
+    for(const ch of t){if(ctx.measureText(line+ch).width>maxW){ctx.fillText(line,x,y+sz);y+=lh;line=ch;}else line+=ch;}
+    if(line){ctx.fillText(line,x,y+sz);y+=lh;}};
+  const head=t=>{y+=26;text(t,P,y+30,30,IC.hi,700);y+=44;ctx.fillStyle=IC.line;ctx.fillRect(P,y,IN,2);y+=18;};
+  const kv=(rows)=>{const cw=IN/2;rows.forEach((rw,i)=>{const x=P+(i%2)*cw;text(rw[0],x,y+28,26,IC.mu);text(rw[1],x+cw-24,y+28,28,IC.fg,700,'right');if(i%2===1||i===rows.length-1)y+=44;});};
+  const table=(hd,rows,xs,al)=>{hd.forEach((h,i)=>text(h,xs[i],y+24,22,IC.mu,400,al[i]));y+=38;
+    rows.forEach(rw=>{rw.forEach((v,i)=>text(String(v),xs[i],y+26,26,IC.fg,i===0?400:700,al[i]));y+=40;ctx.fillStyle=IC.line;ctx.fillRect(P,y-8,IN,1);});};
+  ctx.fillStyle=IC.bg;ctx.fillRect(0,0,WD,ctx.canvas.height);
+  // 見出し
+  const d=new Date(),pad=n=>String(n).padStart(2,'0');
+  text('戦国乙女5 実戦データ',P,y+52,52,IC.fg,800,'left',ID);y+=72;
+  text(`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}　総G ${st.total||'--'}　通常G ${NG.n||'--'}${NG.est?'（総G×0.63）':''}`,P,y+30,26,IC.mu);y+=50;
+  // 判定
+  head('判定');
+  text('設定4以上',P,y+26,24,IC.mu);text('周期・ボイスなし',P+330,y+26,24,IC.mu);text('一番高い',P+700,y+26,24,IC.mu);y+=34;
+  const best=SS.reduce((b,s)=>r.P[s]>r.P[b]?s:b,1);
+  text((r.hi*100).toFixed(0)+'%',P,y+70,76,IC.em,800,'left',ID);text((r0.hi*100).toFixed(0)+'%',P+330,y+70,76,IC.fg,800,'left',ID);text('設定'+best,P+700,y+70,64,IC.fg,800,'left',ID);y+=100;
+  SS.forEach(s=>{const dead=!r.alive[s],bw=IN-110-120;ctx.globalAlpha=dead?.4:1;text('設定'+s,P,y+28,26,IC.fg,s===best?700:400);
+    ctx.fillStyle=IC.bar;ctx.fillRect(P+110,y+8,bw,24);ctx.fillStyle=s===best?IC.em:IC.hi;ctx.fillRect(P+110,y+8,bw*r.P[s],24);
+    text((r.P[s]*100).toFixed(1)+'%',P+IN,y+29,26,IC.fg,700,'right');ctx.globalAlpha=1;y+=42;});
+  const f=factors(st,OPT),fk=Object.keys(f);
+  if(fk.length){y+=8;table(['要素（重み）','単独で4以上'],fk.map(k=>[`${FNAME[k]}（${W[k]}）`,(posterior(st,OPT,k).hi*100).toFixed(0)+'%']),[P,P+IN],['left','right']);}
+  // 通常時
+  head('通常時');
+  kv([['AT初当り（BN込）',`${H}回 ${frac(H,NG.n)}`],['乙女ボーナス',`${g('bon')}回 ${H?pct(g('bon'),H):''}`],
+      ['乙女アタック',`${g('oa')}/${g('pt0')} ${pct(g('oa'),g('pt0'))}`],['強カワチャンス',`${g('kawa')}回 ${frac(g('kawa'),NG.n)}`],
+      ['ストラップ ノブ/ゴエ/ヒデ',`${g('sp_nobu')}/${g('sp_goe')}/${g('sp_hide')}`],['本能寺の変',`${g('honno')}回`]]);
+  // 周期
+  if(st.log.length){
+    head('周期ごとの当選');
+    table(['周期','当選/到達','今日','設定1','設定6実戦'],[0,1,2,3,4].filter(i=>S.reach[i]).map(i=>[`${i+1}周期`,`${S.win[i]}/${S.reach[i]}`,pct(S.win[i],S.reach[i]),Math.round(CY1[cIdx(i+1)]*100)+'%'+(i>=2?'+':''),pct(KSTAT.win[i],KSTAT.reach[i])]),
+      [P,P+330,P+560,P+780,P+IN],['left','right','right','right','right']);
+    y+=6;text(`紫炎　1・2周期目 ${S.sh.lo[0]}回（当選${S.sh.lo[1]}）　3周期目以降 ${S.sh.hi[0]}回（当選${S.sh.hi[1]}）`,P,y+28,26,IC.fg);y+=46;
+    head(`履歴（${st.log.length}件）`);
+    table(['#','G数','到達pt','当選','ストラップ'],st.log.map((h,i)=>[i+1,h.g||'',h.cy.map(c=>(c.pt||'?')+(c.sh?SH_NM[c.sh].slice(2):'')).join('・')||'—',h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how],h.mode?MODE_NM[h.mode]:'']),
+      [P,P+150,P+260,P+IN-190,P+IN],['left','right','left','right','right']);
+  }
+  // 示唆
+  const vs=GV.filter(v=>g(v[0])).map(v=>`${v[2]} ${g(v[0])}`),cf=CONF.filter(c=>g(c[0])).map(c=>`${c[1]}（${c[4]}）`);
+  if(vs.length||cf.length){head('示唆・確定');if(vs.length)wrap('ゴエモンボイス：'+vs.join('、'),P,26,IC.fg,IN,40);if(cf.length)wrap('確定・否定：'+cf.join('、'),P,26,IC.fg,IN,40);}
+  y+=30;text('乙女5カウンター　ホールの設定配分は均等として計算',P,y+22,22,IC.mu);y+=40;
+  return y+P/2;
+}
+async function makeShot(){
+  try{await document.fonts.ready;}catch(e){}
+  const cv=document.createElement('canvas');cv.width=1080;cv.height=4000;
+  const h=Math.ceil(drawShot(cv.getContext('2d')));cv.height=h;drawShot(cv.getContext('2d'));
+  const url=cv.toDataURL('image/png');$('shotImg').src=url;$('dlLink').href=url;
+  const d=new Date(),name=`otome5_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.png`;
+  $('dlLink').setAttribute('download',name);
+  let file=null;try{const blob=await new Promise(res=>cv.toBlob(res,'image/png'));file=new File([blob],name,{type:'image/png'});}catch(e){}
+  const sb=$('shareBtn');sb.hidden=!(file&&navigator.canShare&&navigator.canShare({files:[file]}));
+  sb.onclick=()=>{navigator.share({files:[file]}).catch(()=>{});};
+  $('sheet').hidden=false;
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('#shotBtn')){makeShot();}
+  if(e.target.closest('#closeSheet')){$('sheet').hidden=true;}
+});
+
 render();
 })();
 </script>
