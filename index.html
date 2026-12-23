@@ -95,8 +95,8 @@ th{font-weight:500;color:var(--muted);font-size:12px}
 .tile.win{border-color:var(--hi)}
 .tile:disabled{opacity:.4}
 td small{color:var(--muted)}
-nav.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (min-width:520px){nav.tabs{grid-template-columns:repeat(6,minmax(0,1fr))}}
+nav.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (min-width:560px){nav.tabs{grid-template-columns:repeat(7,minmax(0,1fr))}}
 .bbin button{font:inherit;font-weight:700;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:10px 6px;cursor:pointer}
 .bbin button:disabled{opacity:.4}
 #minusBtn[aria-pressed="true"]{background:var(--warn);border-color:var(--warn);color:var(--panel)}
@@ -104,6 +104,27 @@ nav.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
 .danger.armed{background:var(--warn);color:var(--panel)}
 ul.src{margin:0;padding-left:1.2em;font-size:12px;color:var(--muted)}
 ul.src a{color:var(--hi)}
+
+.tl{display:flex;flex-direction:column;gap:8px}
+.tlrow{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:8px;align-items:start}
+.tlno{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:6px;text-align:right}
+.tlbar{display:flex;flex-wrap:wrap;gap:3px;align-items:stretch;min-width:0}
+.blk{border-radius:5px;padding:3px 6px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;display:flex;flex-direction:column;justify-content:center;min-height:34px;
+  background:var(--bar);color:var(--fg);border:1px solid transparent}
+.blk small{font-size:10px;font-weight:500;opacity:.85}
+.blk.w{background:var(--ember);color:var(--panel)}
+.blk.sw{background:var(--hi);color:var(--panel)}
+.blk.sl{background:transparent;border-color:var(--hi);color:var(--hi)}
+.blk.gx{outline:2px dashed var(--ember);outline-offset:-2px}
+.blk.pend{background:transparent;border:1px dashed var(--muted);color:var(--muted)}
+.blk.end{background:var(--fg);color:var(--panel)}
+.tlmeta{font-size:11px;color:var(--muted);margin-top:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--muted);align-items:center}
+.legend .blk{min-height:0;padding:1px 6px;font-size:11px}
+.dist{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:end;height:110px}
+.dist div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;height:100%;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dist i{display:block;width:70%;background:var(--ember);border-radius:3px 3px 0 0;min-height:2px}
+.dist b{color:var(--fg);font-size:12px}
 @media (prefers-reduced-motion:reduce){.tile:active{transform:none}}
 .shotbtn{font:inherit;font-weight:700;font-size:14px;border-radius:10px;border:1px solid var(--ember);background:var(--ember);color:var(--panel);padding:10px 14px;cursor:pointer;align-self:flex-start}
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;
@@ -245,7 +266,7 @@ const undo=[];let minus=false;
 const snap=()=>{undo.push(JSON.stringify({c:st.c,log:st.log,cur:st.cur}));if(undo.length>60)undo.shift();};
 const OPT={voice:true,cyc:true},OPT0={voice:false,cyc:false};
 
-const TABS=[['normal','通常時'],['cycle','周期'],['screen','終了画面'],['ending','ボイス'],['conf','確定系'],['result','判定']];
+const TABS=[['normal','通常時'],['cycle','周期'],['hist','履歴'],['screen','終了画面'],['ending','ボイス'],['conf','確定系'],['result','判定']];
 const $=id=>document.getElementById(id);
 const app=$('app');
 const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
@@ -357,6 +378,28 @@ function cycAct(a,v){
 const AS_DEF=[.60,.45];
 const AS_KEYS=[['as_def','ノブナガ（デフォルト）',''],['as_mh','マサムネ・ヒデヨシ','B以上'],['as_mds','モトナリ・ドウセツ・ソウリン','B・100G'],
  ['as_enemy','敵キャラ集合','ヨシテル'],['as_four','乙女4人（イエヤス・シンゲン・カンスケ・ヨシモト）','B濃厚'],['as_red','乙女集合（赤背景）','天国'],['as_gold','乙女集合（金背景）','2以上']];
+function viewHist(){
+  const rows=st.log.map((h,i)=>({h,no:i+1}));
+  const blk=(c,i,h)=>{const won=h&&h.how==='cycle'&&i===h.cy.length-1;
+    const cls=c.sh===2?'sw':c.sh===1?'sl':won?'w':(!c.res&&!h)?'pend':'';
+    const sub=c.sh===2?(c.stock?'紫炎○本能寺':'紫炎○'):c.sh===1?'紫炎×':won?'当選':(!c.res&&!h)?'途中':'';
+    return `<span class="blk ${cls}${c.pt===-1?' gx':''}" style="flex:0 0 auto;min-width:${c.pt>0?Math.min(30+c.pt/8,110):46}px">${i+1}周 ${ptName(c.pt)}${sub?`<small>${sub}</small>`:''}</span>`;};
+  const row=(h,no,cur)=>{const cy=h.cy||[];const end=!cur&&h.how!=='cycle'?`<span class="blk end">${HOW_NM[h.how]}</span>`:'';
+    const meta=[h.g?`${h.g}G`:'',h.mode?MODE_NM[h.mode]:'',!cur&&h.how==='cycle'?`${cy.length}周期目で当選`:''].filter(Boolean).join('・');
+    return `<div class="tlrow"><span class="tlno">${cur?'今':no}</span><div><div class="tlbar">${cy.map((c,i)=>blk(c,i,cur?null:h)).join('')||(!end?'<span class="blk pend">まだ周期なし</span>':'')}${end}</div>${meta?`<div class="tlmeta">${esc(meta)}</div>`:''}</div></div>`;};
+  // 当選周期の分布（1〜6周期・周期以外）
+  const d=[0,0,0,0,0,0,0];st.log.forEach(h=>{if(h.how==='cycle'&&h.cy.length)d[Math.min(h.cy.length,6)-1]++;else d[6]++;});
+  const mx=Math.max(1,...d);
+  const dist=d.map((v,i)=>`<div><b>${v||''}</b><i style="height:${v/mx*80}%"></i><span>${i<6?(i+1)+'周':'他'}</span></div>`).join('');
+  const k3=st.log.filter(h=>h.how==='cycle'&&h.cy.length&&h.cy.length<=3).length,kc=st.log.filter(h=>h.how==='cycle'&&h.cy.length).length;
+  return `<section class="card"><h2>当選周期の分布 <small>${st.log.length}回の初当り</small></h2>
+  <div class="dist">${dist}</div>
+  <p class="note">周期で当選した${kc}回のうち、3周期目までの当選 ${pct(k3,kc)}。「他」は乙女アタック・リールロック・フリーズ・ボーナスなど周期以外の当選。</p></section>
+  <section class="card"><h2>周期の流れ <small>新しい順</small></h2>
+  <div class="legend"><span class="blk">ハズレ</span><span class="blk w">周期当選</span><span class="blk sw">紫炎成功</span><span class="blk sl">紫炎失敗</span><span class="blk gx">ゲーム外</span><span class="blk end">周期以外の当選</span></div>
+  <div class="tl">${(st.cur.cy.length||st.cur.mode)?row(st.cur,0,true):''}${rows.slice().reverse().map(r=>row(r.h,r.no,false)).join('')||'<p class="note">周期タブで記録すると、ここに並ぶ。</p>'}</div>
+  <p class="note">ブロックの幅は規定ptの大きさの目安。</p></section>`;
+}
 function viewScreen(){
   const g=k=>st.c[k]||0,n=AS_KEYS.reduce((a,k)=>a+g(k[0]),0),nd=n-g('as_def');
   return `<section class="card"><h2>AT終了画面 <small>ATが終わるたびに1つ押す</small></h2>
@@ -412,7 +455,7 @@ function render(){
   const best=SS.reduce((b,s)=>r.P[s]>r.P[b]?s:b,1);
   $('mini').innerHTML=SS.map(s=>`<div class="${r.alive[s]?'':'dead'}${s===best?' best':''}">${s}:${(r.P[s]*100).toFixed(0)}</div>`).join('');
   $('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${st.tab===k}" data-tab="${k}">${l}</button>`).join('');
-  app.innerHTML=st.tab==='normal'?viewNormal():st.tab==='cycle'?viewCycle():st.tab==='screen'?viewScreen():st.tab==='ending'?viewEnding():st.tab==='conf'?viewConf():viewResult(r,r0);
+  app.innerHTML=st.tab==='normal'?viewNormal():st.tab==='cycle'?viewCycle():st.tab==='hist'?viewHist():st.tab==='screen'?viewScreen():st.tab==='ending'?viewEnding():st.tab==='conf'?viewConf():viewResult(r,r0);
   $('undoBtn').disabled=!undo.length;
 }
 function bump(k){
