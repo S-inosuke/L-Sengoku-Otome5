@@ -172,9 +172,9 @@ const KNOWN=[{s:6,date:'11/30',oa:[3,23],hits:[[307,'200,400','cycle','投資11k
  [725,'200,250,450,650,850','cycle',''],[230,'200,500','cycle',''],[257,'200,250','cycle','ノブナガモード'],[125,'200','cycle','']]}];
 const knownLog=k=>k.hits.map(([g,p,how,note])=>({g,how,note,cy:p?p.split(',').map(x=>({pt:+x,sh:0})):[]}));
 function cycStats(log){
-  const r={reach:[0,0,0,0,0,0],win:[0,0,0,0,0,0],shc:[0,0,0,0,0,0],sh:{lo:[0,0],hi:[0,0]},pt1:{},pt2:{}};
-  log.forEach(h=>{h.cy.forEach((c,i)=>{if(i>5)return;r.reach[i]++;if(h.how==='cycle'&&i===h.cy.length-1&&c.sh!==2)r.win[i]++;
-      if(c.sh){r.shc[i]++;const b=i<2?r.sh.lo:r.sh.hi;b[0]++;if(c.sh===2)b[1]++;}
+  const r={rk:[0,0,0,0,0,0],reach:[0,0,0,0,0,0],win:[0,0,0,0,0,0],shc:[0,0,0,0,0,0],shw:0,shl:0,shs:0,sh:{lo:[0,0],hi:[0,0]},pt1:{},pt2:{}};
+  log.forEach(h=>{h.cy.forEach((c,i)=>{if(i>5)return;r.reach[i]++;if(c.sh!==2)r.rk[i]++;if(h.how==='cycle'&&i===h.cy.length-1&&c.sh!==2)r.win[i]++;
+      if(c.sh){r.shc[i]++;if(c.sh===2){r.shw++;if(c.stock)r.shs++;}else r.shl++;const b=i<2?r.sh.lo:r.sh.hi;b[0]++;if(c.sh===2)b[1]++;}
       if(c.pt){const m=i===0?r.pt1:r.pt2;m[c.pt]=(m[c.pt]||0)+1;}});});
   return r;}
 const KSTAT=cycStats(knownLog(KNOWN[0]));
@@ -276,41 +276,49 @@ function viewNormal(){
 }
 const MODES=[['','なし'],['sp_nobu','ノブナガ'],['sp_goe','ゴエモン'],['sp_hide','ヒデヨシ'],['kansuke','カンスケ'],['yoshiteru','ヨシテル']];
 const MODE_NM={};MODES.forEach(([k,l])=>MODE_NM[k]=l);
-const HOW_NM={cycle:'周期',oa:'乙女アタック',cz:'CZ・フリーズ等',bon:'乙女ボーナス'};
+const HOW_NM={cycle:'周期',oa:'乙女アタック',lock2:'2段階リールロック',freeze:'ロングフリーズ',cz:'その他',bon:'乙女ボーナス'};
 const PTS=[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900];
 const SH_NM=['','紫炎×','紫炎○'];
 function viewCycle(){
-  const cur=st.cur,n=cur.cy.length,S=cycStats(st.log),last=cur.cy[n-1];
-  const cyChips=n?cur.cy.map((c,i)=>`<span class="cyc${i===n-1?' now':''}">${i+1}周期 ${ptName(c.pt)}${c.pt>0?'pt':''}${c.sh?` <em>${SH_NM[c.sh]}</em>`:''}</span>`).join(''):'<span class="note">まだ周期に到達していない</span>';
+  const cur=st.cur,n=cur.cy.length,S=cycStats(st.log),last=cur.cy[n-1],pend=last&&!last.res;
+  const cyChips=n?cur.cy.map((c,i)=>`<span class="cyc${i===n-1?' now':''}">${i+1}周期 ${ptName(c.pt)}${c.pt>0?'pt':''}${c.sh?` <em>${SH_NM[c.sh]}${c.stock?'（本能寺）':''}</em>`:''}${c.res==='lose'&&!c.sh?' ×':''}${!c.res?' …':''}</span>`).join(''):'<span class="note">まだ周期に到達していない</span>';
   const pr=(k,m)=>m?(100*k/m).toFixed(0)+'%':'--';
   const p0=v=>(v*100).toFixed(0)+'%';
-  const rows=[0,1,2,3,4].map(i=>`<tr><td>${i+1}周期</td><td>${S.win[i]}/${S.reach[i]}</td><td><b>${pr(S.win[i],S.reach[i])}</b></td><td>${p0(N_CYC.lo[i])}</td><td>${p0(N_CYC.hi[i])}</td><td>${pr(KSTAT.win[i],KSTAT.reach[i])}</td></tr>`).join('');
+  const rows=[0,1,2,3,4].map(i=>`<tr><td>${i+1}周期</td><td>${S.win[i]}/${S.rk[i]}</td><td><b>${pr(S.win[i],S.rk[i])}</b></td><td>${p0(N_CYC.lo[i])}</td><td>${p0(N_CYC.hi[i])}</td><td>${pr(KSTAT.win[i],KSTAT.rk[i])}</td></tr>`).join('');
   const shRows=[0,1,2,3].map(i=>`<tr><td>${i+1}周期</td><td>${S.shc[i]}/${S.reach[i]}</td><td><b>${pr(S.shc[i],S.reach[i])}</b></td><td>${p0(N_SH.lo[i])}</td><td>${p0(N_SH.hi[i])}</td></tr>`).join('');
   const ptRow=(tbl,cnt,tot)=>Object.keys(tbl).sort((a,b)=>(a==='-1')-(b==='-1')||a-b).map(k=>`<tr><td>${k==='-1'?'ゲーム外':k}</td><td>${cnt[k]||0}</td><td><b>${pr(cnt[k]||0,tot)}</b></td><td>${tbl[k][0]}%</td><td>${tbl[k][1]}%</td></tr>`).join('');
   const t1=Object.keys(PT1).reduce((a,k)=>a+(S.pt1[k]||0),0),t2=Object.keys(PT2).reduce((a,k)=>a+(S.pt2[k]||0),0);
   const ptK=Object.keys(S.pt1).sort((a,b)=>a-b);
-  const hist=st.log.map((h,i)=>`<tr><td>${i+1}</td><td>${esc(h.g||'')}</td><td>${h.cy.map(c=>ptName(c.pt)+(c.sh?SH_NM[c.sh].slice(2):'')).join('・')||'—'}</td><td>${h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how]}</td><td>${esc(MODE_NM[h.mode]&&h.mode?MODE_NM[h.mode]:'')}</td></tr>`).reverse().join('');
+  const hist=st.log.map((h,i)=>`<tr><td>${i+1}</td><td>${esc(h.g||'')}</td><td>${h.cy.map(c=>ptName(c.pt)+(c.sh?SH_NM[c.sh].slice(2)+(c.stock?'本':''):'')).join('・')||'—'}</td><td>${h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how]}</td><td>${esc(MODE_NM[h.mode]&&h.mode?MODE_NM[h.mode]:'')}</td></tr>`).reverse().join('');
   return `<section class="card"><h2>いまの初当りまで <small>${st.log.length+1}回目</small></h2>
   <div class="cycrow">${cyChips}</div>
   <p class="note">周期に到達したら、到達したポイントを押す。</p>
   <div class="chips">${PTS.map(p=>`<button class="chip" data-act="pt" data-v="${p}">${p}</button>`).join('')}<button class="chip" data-act="pt" data-v="-1">ゲーム外</button><button class="chip" data-act="pt" data-v="0">不明</button></div>
   <p class="note">「ゲーム外」は、20〜30G付近や100刻みの後半で急に榛名の封印が解けて前兆が始まる挙動。</p>
-  <div class="chips"><button class="chip" data-act="sh" ${n?'':'disabled'}>紫炎：${last&&last.sh?SH_NM[last.sh]:'なし'}</button><button class="chip" data-act="popcy" ${n?'':'disabled'}>最後の周期を消す</button></div>
-  <p class="note">紫炎は「なし → 紫炎×（外れ）→ 紫炎○（当選）」の順に切り替わる。いま表示中の最後の周期に付く。</p>
+  ${pend?`<p class="note"><b>${n}周期目の結果</b>を選ぶ（当選を選ぶとこの初当りが記録される）</p>
+  <div class="grid g3">
+   <button class="tile win" data-act="res" data-v="win"><span class="nm">周期で当選</span><span class="ct">AT</span></button>
+   <button class="tile" data-act="res" data-v="lose"><span class="nm">周期ハズレ</span><span class="ct">×</span></button>
+   <button class="tile win" data-act="res" data-v="sh_stock"><span class="nm">紫炎成功（本能寺ストックあり）</span><span class="ct">AT</span></button>
+   <button class="tile win" data-act="res" data-v="sh_win"><span class="nm">紫炎成功（ストックなし）</span><span class="ct">AT</span></button>
+   <button class="tile" data-act="res" data-v="sh_lose"><span class="nm">紫炎失敗</span><span class="ct">×</span></button></div>`:''}
+  <div class="chips"><button class="chip" data-act="popcy" ${n?'':'disabled'}>最後の周期を消す</button></div>
   <div class="chips"><span class="note">ストラップ：</span>${MODES.map(([k,l])=>`<button class="chip" data-act="mode" data-v="${k}" aria-pressed="${cur.mode===k}">${l}</button>`).join('')}</div>
   <div class="inputs"><label for="curG">当選G数（任意）<input id="curG" inputmode="numeric" value="${esc(cur.g)}" placeholder="例 307"></label></div>
   <div class="grid">
-   <button class="tile win" data-act="win" data-v="cycle" ${n?'':'disabled'}><span class="nm">この周期で当選</span><span class="ct">${n?n+'周期目':'--'}</span></button>
    <button class="tile win" data-act="win" data-v="oa"><span class="nm">乙女アタックで当選</span><span class="ct">AT</span></button>
-   <button class="tile win" data-act="win" data-v="cz"><span class="nm">CZ・フリーズ等で当選</span><span class="ct">AT</span></button>
+   <button class="tile win" data-act="win" data-v="lock2"><span class="nm">2段階リールロックで当選</span><span class="ct">AT</span></button>
+   <button class="tile win" data-act="win" data-v="freeze"><span class="nm">ロングフリーズで当選</span><span class="ct">AT</span></button>
+   <button class="tile win" data-act="win" data-v="cz"><span class="nm">その他で当選</span><span class="ct">AT</span></button>
    <button class="tile win" data-act="win" data-v="bon"><span class="nm">乙女ボーナス</span><span class="ct">BN</span></button></div>
-  <p class="note">当選を押すと記録して、AT初当り（ボーナスなら乙女ボーナス）を1つ足す。ストラップを選んでいればその回数も足す。</p></section>
+  <p class="note">周期以外で当たったときはこちら。当選を押すと記録して、AT初当り（ボーナスなら乙女ボーナス）を1つ足す。ストラップを選んでいればその回数も足す。</p></section>
   <section class="card"><h2>規定周期の当選率 <small>紫炎で当たった周期は除く</small></h2>
   <div class="tblwrap"><table><tr><th>周期</th><th>当選/到達</th><th>今日</th><th>低設定</th><th>5・6</th><th>設定6 ${KNOWN[0].date}</th></tr>${rows}</table></div>
   <p class="note">2・3周期目に差が大きい（5・6は3周期までに規定だけで72.8%、低設定は49.1%）。重み0.5。</p></section>
   <section class="card"><h2>紫炎率</h2>
   <div class="tblwrap"><table><tr><th>周期</th><th>紫炎/到達</th><th>今日</th><th>低設定</th><th>5・6</th></tr>${shRows}</table></div>
-  <p class="note">1・2周期目はほぼ差なし（2周期目は低設定のほうが多い）。3・4周期目で約2倍。紫炎ボタンを押さなかった周期は「紫炎なし」として数える。重み0.4。</p></section>
+  <p class="note">今日の紫炎：成功 ${S.shw}回（うち本能寺ストックあり ${S.shs}回）・失敗 ${S.shl}回${S.shw+S.shl?`（成功率 ${pr(S.shw,S.shw+S.shl)}、設定1の解析値61.4%）`:''}</p>
+  <p class="note">1・2周期目はほぼ差なし（2周期目は低設定のほうが多い）。3・4周期目で約2倍。重み0.4。</p></section>
   <section class="card"><h2>1周期の規定ポイント <small>いちばん効く要素</small></h2>
   <div class="tblwrap"><table><tr><th>pt</th><th>回数</th><th>今日</th><th>低設定</th><th>5・6</th></tr>${ptRow(PT1,S.pt1,t1)}</table></div>
   <p class="note">50ptは約1.8倍、100ptは5倍以上、ゲーム外は14倍。表にないptは使わない。重み0.6。</p></section>
@@ -320,17 +328,22 @@ function viewCycle(){
   <section class="card"><h2>今日の履歴 <small>${st.log.length}件</small></h2>
   ${hist?`<div class="tblwrap"><table><tr><th>#</th><th>G数</th><th>到達pt</th><th>当選</th><th>ストラップ</th></tr>${hist}</table></div><button class="danger" data-act="poplog">最後の1件を消す</button>`:'<p class="note">当選を押すとここに並ぶ。</p>'}</section>`;
 }
+function finish(v){const cur=st.cur;
+  st.log.push({g:cur.g,cy:cur.cy,how:v,mode:cur.mode});
+  const k=v==='bon'?'bon':'at';st.c[k]=(st.c[k]||0)+1;
+  if(cur.mode&&cur.mode.startsWith('sp_'))st.c[cur.mode]=(st.c[cur.mode]||0)+1;
+  st.cur=newCur();}
 function cycAct(a,v){
   const cur=st.cur;
-  if(a==='pt'){snap();cur.cy.push({pt:+v,sh:0});}
-  else if(a==='sh'){if(!cur.cy.length)return;snap();const c=cur.cy[cur.cy.length-1];c.sh=(c.sh+1)%3;}
+  const last=cur.cy[cur.cy.length-1];
+  if(a==='pt'){snap();if(last&&!last.res)last.res='lose';cur.cy.push({pt:+v,sh:0});}
+  else if(a==='res'){if(!last||last.res)return;snap();
+    last.sh=v.startsWith('sh_')?(v==='sh_lose'?1:2):0;if(v==='sh_stock')last.stock=1;
+    if(v==='lose'||v==='sh_lose'){last.res='lose';}
+    else{last.res='win';finish('cycle');}}
   else if(a==='popcy'){if(!cur.cy.length)return;snap();cur.cy.pop();}
   else if(a==='mode'){cur.mode=v;}
-  else if(a==='win'){if(v==='cycle'&&!cur.cy.length)return;snap();
-    st.log.push({g:cur.g,cy:cur.cy,how:v,mode:cur.mode});
-    const k=v==='bon'?'bon':'at';st.c[k]=(st.c[k]||0)+1;
-    if(cur.mode&&cur.mode.startsWith('sp_'))st.c[cur.mode]=(st.c[cur.mode]||0)+1;
-    st.cur=newCur();}
+  else if(a==='win'){snap();if(last&&!last.res)last.res='lose';finish(v);}
   else if(a==='poplog'){if(!st.log.length)return;snap();st.log.pop();}
   save();render();
 }
@@ -435,13 +448,14 @@ function drawShot(ctx){
   // 周期
   if(st.log.length){
     head('周期ごとの当選');
-    table(['周期','当選/到達','今日','低設定','5・6'],[0,1,2,3,4].filter(i=>S.reach[i]).map(i=>[`${i+1}周期`,`${S.win[i]}/${S.reach[i]}`,pct(S.win[i],S.reach[i]),(N_CYC.lo[i]*100).toFixed(1)+'%',(N_CYC.hi[i]*100).toFixed(1)+'%']),
+    table(['周期','当選/到達','今日','低設定','5・6'],[0,1,2,3,4].filter(i=>S.rk[i]).map(i=>[`${i+1}周期`,`${S.win[i]}/${S.rk[i]}`,pct(S.win[i],S.rk[i]),(N_CYC.lo[i]*100).toFixed(1)+'%',(N_CYC.hi[i]*100).toFixed(1)+'%']),
       [P,P+330,P+560,P+780,P+IN],['left','right','right','right','right']);
     y+=6;text(`紫炎　1・2周期目 ${S.sh.lo[0]}回（当選${S.sh.lo[1]}）　3周期目以降 ${S.sh.hi[0]}回（当選${S.sh.hi[1]}）`,P,y+28,26,IC.fg);y+=46;
+    text(`紫炎成功 ${S.shw}回（本能寺ストックあり${S.shs}）　紫炎失敗 ${S.shl}回`,P,y+28,26,IC.fg);y+=46;
     const p1=Object.keys(PT1).map(k=>`${k==='-1'?'外':k} ${S.pt1[k]||0}`).join('・');
     text(`1周期の規定pt　${p1}`,P,y+28,26,IC.fg);y+=46;
     head(`履歴（${st.log.length}件）`);
-    table(['#','G数','到達pt','当選','ストラップ'],st.log.map((h,i)=>[i+1,h.g||'',h.cy.map(c=>ptName(c.pt)+(c.sh?SH_NM[c.sh].slice(2):'')).join('・')||'—',h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how],h.mode?MODE_NM[h.mode]:'']),
+    table(['#','G数','到達pt','当選','ストラップ'],st.log.map((h,i)=>[i+1,h.g||'',h.cy.map(c=>ptName(c.pt)+(c.sh?SH_NM[c.sh].slice(2)+(c.stock?'本':''):'')).join('・')||'—',h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how],h.mode?MODE_NM[h.mode]:'']),
       [P,P+150,P+260,P+IN-190,P+IN],['left','right','left','right','right']);
   }
   // 示唆
