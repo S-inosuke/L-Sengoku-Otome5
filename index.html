@@ -153,12 +153,18 @@ const GV=[
  ['g_hs','きゅい～ん♪','高設定 強',[1,1.2,1.5,2.2,2.8,3.5]]];
 const GVT={};SS.forEach(s=>{const r=norm(GV.map(v=>v[3][s-1]));GVT[s]={};GV.forEach((v,i)=>GVT[s][v[0]]=r[i]);});
 
-/* ---------- 周期ごとの当選率 [1周期目, 2周期目, 3〜5周期目]（6周期目は天井なので使わない） ---------- */
-// 設定1は解析値（1・2周期目 約40%、3周期目以降 30%以上）。設定6は実戦値（一撃ショールーム23件＋ユーザー実戦 11/30 16件）。
-// 設定2〜5は直線で補間。推定を含むので重み0.4。
-const CY1=[.40,.40,.32], CY6=[.48,.55,.45];
-const CYC={};SS.forEach(s=>CYC[s]=CY1.map((v,i)=>v+(CY6[i]-v)*(s-1)/5));
-const cIdx=n=>n<=2?n-1:2;
+/* ---------- 周期まわりの集計値（GEMちょ note 2026-12-23「高設定はここだけ見とけ」の独自集計） ---------- */
+// 表は「低設定」と「5.6確」の2グループだけなので、設定1・2＝低設定、5・6＝5.6確、3と4は間を 1/4・1/2 の位置で仮置き。
+const TT={1:0,2:0,3:.25,4:.5,5:1,6:1};
+const mix=(lo,hi,s)=>lo+(hi-lo)*TT[s];
+const N_CYC={lo:[.257,.183,.161,.143,.286],hi:[.326,.338,.390,.216,.300]};   // 1〜5周期の規定当選率（紫炎当選を除く）
+const N_SH ={lo:[.224,.286,.082,.056],hi:[.240,.224,.128,.110]};               // 1〜4周期の紫炎率
+const PT1={50:[14.6,26.1],100:[.6,3.5],200:[75.1,67.6],'-1':[.2,2.8]};          // 1周期の規定ポイント（-1＝ゲーム外）
+const PT2={50:[21.7,25.4],100:[2.1,4.3],200:[35.2,38.1],300:[17.7,11.7],400:[15.7,13.6],500:[7.7,7.0],'-1':[.2,2.8]}; // 2周期以降（ゲーム外は1周期の値を流用・仮置き）
+const KASHIN={k20:[.425,.844],inchiki:[.07,.318]};                              // 有利切り後の上位AT：カシンバトル20G当選率、インチキ勝利率
+const ptP=(tbl,pt,s)=>{const t={};for(const k in tbl)t[k]=mix(tbl[k][0],tbl[k][1],s);const sum=Object.values(t).reduce((a,b)=>a+b,0);return t[pt]!=null?t[pt]/sum:null;};
+const cycP=(i,s)=>mix(N_CYC.lo[i],N_CYC.hi[i],s), shP=(i,s)=>mix(N_SH.lo[i],N_SH.hi[i],s);
+const ptName=p=>p===-1?'外':p?String(p):'?';
 // 設定が分かった日の周期ログ [当選G, 周期到達pt, 当選の仕方, 備考]。how: cycle=周期で当選 / oa=乙女アタック / cz=CZ・フリーズ等 / bon=乙女ボーナス
 const KNOWN=[{s:6,date:'11/30',oa:[3,23],hits:[[307,'200,400','cycle','投資11k、しえん、本能寺○'],[163,'200','cycle','カンスケモード'],[43,'','cz','CZ'],[167,'200','cycle',''],
  [289,'100,300','cycle','しえん○、自力'],[312,'200,300,400,600','cycle','しえん×、ゴエモンモード'],[53,'50','cycle',''],[106,'200','cycle','しえん、非自力'],
@@ -166,10 +172,10 @@ const KNOWN=[{s:6,date:'11/30',oa:[3,23],hits:[[307,'200,400','cycle','投資11k
  [725,'200,250,450,650,850','cycle',''],[230,'200,500','cycle',''],[257,'200,250','cycle','ノブナガモード'],[125,'200','cycle','']]}];
 const knownLog=k=>k.hits.map(([g,p,how,note])=>({g,how,note,cy:p?p.split(',').map(x=>({pt:+x,sh:0})):[]}));
 function cycStats(log){
-  const r={reach:[0,0,0,0,0,0],win:[0,0,0,0,0,0],sh:{lo:[0,0],hi:[0,0]},pt1:{}};
-  log.forEach(h=>{h.cy.forEach((c,i)=>{if(i>5)return;r.reach[i]++;if(h.how==='cycle'&&i===h.cy.length-1)r.win[i]++;
-      if(c.sh){const b=i<2?r.sh.lo:r.sh.hi;b[0]++;if(c.sh===2)b[1]++;}});
-    if(h.cy[0]&&h.cy[0].pt){r.pt1[h.cy[0].pt]=(r.pt1[h.cy[0].pt]||0)+1;}});
+  const r={reach:[0,0,0,0,0,0],win:[0,0,0,0,0,0],shc:[0,0,0,0,0,0],sh:{lo:[0,0],hi:[0,0]},pt1:{},pt2:{}};
+  log.forEach(h=>{h.cy.forEach((c,i)=>{if(i>5)return;r.reach[i]++;if(h.how==='cycle'&&i===h.cy.length-1&&c.sh!==2)r.win[i]++;
+      if(c.sh){r.shc[i]++;const b=i<2?r.sh.lo:r.sh.hi;b[0]++;if(c.sh===2)b[1]++;}
+      if(c.pt){const m=i===0?r.pt1:r.pt2;m[c.pt]=(m[c.pt]||0)+1;}});});
   return r;}
 const KSTAT=cycStats(knownLog(KNOWN[0]));
 
@@ -190,8 +196,9 @@ const CONF=[
 const CMAP={};CONF.forEach(c=>CMAP[c[0]]=c);
 
 /* ---------- 計算 ---------- */
-const W={hit:1,bon:.7,oa:1,cyc:.4,voice:.4};
-const FNAME={hit:'AT初当り',bon:'初当りのうち乙女ボーナス',oa:'0pt到達時の乙女アタック',cyc:'周期ごとの当選（実戦値）',voice:'ゴエモンボイス（仮置き）'};
+const W={hit:1,bon:.7,oa:1,cyc:.5,pt1:.6,pt2:.3,shinen:.4,kashin:.6,voice:.4};
+const FNAME={hit:'AT初当り',bon:'初当りのうち乙女ボーナス',oa:'0pt到達時の乙女アタック',cyc:'規定周期の当選（集計値）',pt1:'1周期の規定ポイント（集計値）',
+  pt2:'2周期以降の規定ポイント（集計値）',shinen:'1〜4周期の紫炎率（集計値）',kashin:'カシン20G・インチキ勝利（集計値）',voice:'ゴエモンボイス（仮置き）'};
 const EPS=1e-9;
 const bin=(k,n,p)=>{if(n<=0)return 0;p=Math.min(Math.max(p,EPS),1-EPS);return k*Math.log(p)+(n-k)*Math.log(1-p);};
 function normalG(st){const T=+st.total||0,N=+st.normal||0;return N>0?{n:N,est:false}:(T>0?{n:Math.round(T*.63),est:true}:{n:0,est:false});}
@@ -200,8 +207,17 @@ function factors(st,opt){
   if(N>0) f.hit=s=>bin(H,N,AT[s]);
   if(H>0) f.bon=s=>bin(g('bon'),H,BONC[s]);
   if(g('pt0')>0) f.oa=s=>bin(Math.min(g('oa'),g('pt0')),g('pt0'),OA[s]);
-  if(opt.cyc&&st.log&&st.log.some(h=>h.cy.length)) f.cyc=s=>st.log.reduce((a,h)=>{const n=h.cy.length;
-      for(let i=0;i<n&&i<5;i++){const won=h.how==='cycle'&&i===n-1;a+=bin(won?1:0,1,CYC[s][cIdx(i+1)]);}return a;},0);
+  if(opt.cyc&&st.log&&st.log.some(h=>h.cy.length)){
+    const L=st.log;
+    // 規定周期の当選：到達した1〜5周期ごとに当否。紫炎で当たった周期は「紫炎当選を除く」集計なので数えない
+    f.cyc=s=>L.reduce((a,h)=>{const n=h.cy.length;for(let i=0;i<n&&i<5;i++){const won=h.how==='cycle'&&i===n-1;if(won&&h.cy[i].sh===2)continue;a+=bin(won?1:0,1,cycP(i,s));}return a;},0);
+    // 紫炎率：1〜4周期ごとに紫炎が出たか
+    f.shinen=s=>L.reduce((a,h)=>{h.cy.forEach((c,i)=>{if(i<4)a+=bin(c.sh?1:0,1,shP(i,s));});return a;},0);
+    // 規定ポイント：1周期は50/100/200/ゲーム外、2周期以降は50〜500/ゲーム外。表にないポイントは使わない
+    if(L.some(h=>h.cy[0]&&ptP(PT1,h.cy[0].pt,1)!=null)) f.pt1=s=>L.reduce((a,h)=>{const p=h.cy[0]&&ptP(PT1,h.cy[0].pt,s);return p?a+Math.log(p):a;},0);
+    if(L.some(h=>h.cy.slice(1).some(c=>ptP(PT2,c.pt,1)!=null))) f.pt2=s=>L.reduce((a,h)=>{h.cy.slice(1).forEach(c=>{const p=ptP(PT2,c.pt,s);if(p)a+=Math.log(p);});return a;},0);
+  }
+  if(opt.cyc&&(g('k20')+g('k20n')+g('kloss')>0)) f.kashin=s=>bin(g('k20'),g('k20')+g('k20n'),mix(KASHIN.k20[0],KASHIN.k20[1],s))+bin(Math.min(g('kinchiki'),g('kloss')),g('kloss'),mix(KASHIN.inchiki[0],KASHIN.inchiki[1],s));
   if(opt.voice){let n=0;GV.forEach(v=>n+=g(v[0]));if(n) f.voice=s=>GV.reduce((a,v)=>a+g(v[0])*Math.log(GVT[s][v[0]]),0);}
   return f;
 }
@@ -252,7 +268,11 @@ function viewNormal(){
   <p class="note">当選率 20.3 / 21.4 / 23.2 / 24.7 / 25.2 / 25.7%。ストラップ「カンスケ」滞在中と、リールロック2段階からの突入は数えない。</p></section>
   <section class="card"><h2>参考カウント <small>※は計算に使わない（設定2〜6の数値が未判明）</small></h2>
   <div class="grid g3">${tile('kawa','強カワチャンス',{info:1,rt:frac(g('kawa'),NG.n)})}${tile('sp_nobu','ストラップ ノブナガ',{info:1})}${tile('sp_goe','ストラップ ゴエモン',{info:1})}${tile('sp_hide','ストラップ ヒデヨシ',{info:1})}${tile('honno','本能寺の変（AT中）',{info:1})}</div>
-  <p class="note">強カワチャンスは設定1が1/36.8（前兆G除く）。実戦では設定4〜6で1/58.7〜1/42.6（前兆込み）。ストラップ3キャラ・本能寺の変は「設定差あり」とだけ判明。ストラップは周期タブで当選時に選んでも数えられる。</p></section>`;
+  <p class="note">強カワチャンスは設定1が1/36.8（前兆G除く）。実戦では設定4〜6で1/58.7〜1/42.6（前兆込み）。ストラップ3キャラ・本能寺の変は「設定差あり」とだけ判明。ストラップは周期タブで当選時に選んでも数えられる。</p></section>
+  <section class="card"><h2>有利切り後の上位AT <small>エンディング後の剣聖CHANCEから入った上位ATだけ</small></h2>
+  <div class="grid">${tile('k20','カシンバトル 20Gで当選',{rt:pct(g('k20'),g('k20')+g('k20n'))})}${tile('k20n','20Gを抜けた（70G・120G等）')}
+  ${tile('kloss','カシンバトル敗北（インチキ含む）')}${tile('kinchiki','うちインチキ勝利',{rt:pct(g('kinchiki'),g('kloss'))})}</div>
+  <p class="note">集計値：20G当選率 低設定42.5% / 5・6 84.4%、インチキ勝利（敗北の次ゲームでカンスケの破軍建て返し）低設定7.0% / 5・6 31.8%。差枚マイナス時の剣聖CHANCE経由は数えない。</p></section>`;
 }
 const MODES=[['','なし'],['sp_nobu','ノブナガ'],['sp_goe','ゴエモン'],['sp_hide','ヒデヨシ'],['kansuke','カンスケ'],['yoshiteru','ヨシテル']];
 const MODE_NM={};MODES.forEach(([k,l])=>MODE_NM[k]=l);
@@ -261,16 +281,20 @@ const PTS=[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,90
 const SH_NM=['','紫炎×','紫炎○'];
 function viewCycle(){
   const cur=st.cur,n=cur.cy.length,S=cycStats(st.log),last=cur.cy[n-1];
-  const cyChips=n?cur.cy.map((c,i)=>`<span class="cyc${i===n-1?' now':''}">${i+1}周期 ${c.pt||'?'}pt${c.sh?` <em>${SH_NM[c.sh]}</em>`:''}</span>`).join(''):'<span class="note">まだ周期に到達していない</span>';
+  const cyChips=n?cur.cy.map((c,i)=>`<span class="cyc${i===n-1?' now':''}">${i+1}周期 ${ptName(c.pt)}${c.pt>0?'pt':''}${c.sh?` <em>${SH_NM[c.sh]}</em>`:''}</span>`).join(''):'<span class="note">まだ周期に到達していない</span>';
   const pr=(k,m)=>m?(100*k/m).toFixed(0)+'%':'--';
-  const ref=i=>`${(CY1[cIdx(i+1)]*100).toFixed(0)}%`;
-  const rows=[0,1,2,3,4].map(i=>`<tr><td>${i+1}周期</td><td>${S.win[i]}/${S.reach[i]}</td><td><b>${pr(S.win[i],S.reach[i])}</b></td><td>${ref(i)}${i>=2?'+':''}</td><td>${pr(KSTAT.win[i],KSTAT.reach[i])} <small>(${KSTAT.win[i]}/${KSTAT.reach[i]})</small></td></tr>`).join('');
+  const p0=v=>(v*100).toFixed(0)+'%';
+  const rows=[0,1,2,3,4].map(i=>`<tr><td>${i+1}周期</td><td>${S.win[i]}/${S.reach[i]}</td><td><b>${pr(S.win[i],S.reach[i])}</b></td><td>${p0(N_CYC.lo[i])}</td><td>${p0(N_CYC.hi[i])}</td><td>${pr(KSTAT.win[i],KSTAT.reach[i])}</td></tr>`).join('');
+  const shRows=[0,1,2,3].map(i=>`<tr><td>${i+1}周期</td><td>${S.shc[i]}/${S.reach[i]}</td><td><b>${pr(S.shc[i],S.reach[i])}</b></td><td>${p0(N_SH.lo[i])}</td><td>${p0(N_SH.hi[i])}</td></tr>`).join('');
+  const ptRow=(tbl,cnt,tot)=>Object.keys(tbl).sort((a,b)=>(a==='-1')-(b==='-1')||a-b).map(k=>`<tr><td>${k==='-1'?'ゲーム外':k}</td><td>${cnt[k]||0}</td><td><b>${pr(cnt[k]||0,tot)}</b></td><td>${tbl[k][0]}%</td><td>${tbl[k][1]}%</td></tr>`).join('');
+  const t1=Object.keys(PT1).reduce((a,k)=>a+(S.pt1[k]||0),0),t2=Object.keys(PT2).reduce((a,k)=>a+(S.pt2[k]||0),0);
   const ptK=Object.keys(S.pt1).sort((a,b)=>a-b);
-  const hist=st.log.map((h,i)=>`<tr><td>${i+1}</td><td>${esc(h.g||'')}</td><td>${h.cy.map(c=>(c.pt||'?')+(c.sh?SH_NM[c.sh].slice(2):'')).join('・')||'—'}</td><td>${h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how]}</td><td>${esc(MODE_NM[h.mode]&&h.mode?MODE_NM[h.mode]:'')}</td></tr>`).reverse().join('');
+  const hist=st.log.map((h,i)=>`<tr><td>${i+1}</td><td>${esc(h.g||'')}</td><td>${h.cy.map(c=>ptName(c.pt)+(c.sh?SH_NM[c.sh].slice(2):'')).join('・')||'—'}</td><td>${h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how]}</td><td>${esc(MODE_NM[h.mode]&&h.mode?MODE_NM[h.mode]:'')}</td></tr>`).reverse().join('');
   return `<section class="card"><h2>いまの初当りまで <small>${st.log.length+1}回目</small></h2>
   <div class="cycrow">${cyChips}</div>
   <p class="note">周期に到達したら、到達したポイントを押す。</p>
-  <div class="chips">${PTS.map(p=>`<button class="chip" data-act="pt" data-v="${p}">${p}</button>`).join('')}<button class="chip" data-act="pt" data-v="0">不明</button></div>
+  <div class="chips">${PTS.map(p=>`<button class="chip" data-act="pt" data-v="${p}">${p}</button>`).join('')}<button class="chip" data-act="pt" data-v="-1">ゲーム外</button><button class="chip" data-act="pt" data-v="0">不明</button></div>
+  <p class="note">「ゲーム外」は、20〜30G付近や100刻みの後半で急に榛名の封印が解けて前兆が始まる挙動。</p>
   <div class="chips"><button class="chip" data-act="sh" ${n?'':'disabled'}>紫炎：${last&&last.sh?SH_NM[last.sh]:'なし'}</button><button class="chip" data-act="popcy" ${n?'':'disabled'}>最後の周期を消す</button></div>
   <p class="note">紫炎は「なし → 紫炎×（外れ）→ 紫炎○（当選）」の順に切り替わる。いま表示中の最後の周期に付く。</p>
   <div class="chips"><span class="note">ストラップ：</span>${MODES.map(([k,l])=>`<button class="chip" data-act="mode" data-v="${k}" aria-pressed="${cur.mode===k}">${l}</button>`).join('')}</div>
@@ -281,17 +305,18 @@ function viewCycle(){
    <button class="tile win" data-act="win" data-v="cz"><span class="nm">CZ・フリーズ等で当選</span><span class="ct">AT</span></button>
    <button class="tile win" data-act="win" data-v="bon"><span class="nm">乙女ボーナス</span><span class="ct">BN</span></button></div>
   <p class="note">当選を押すと記録して、AT初当り（ボーナスなら乙女ボーナス）を1つ足す。ストラップを選んでいればその回数も足す。</p></section>
-  <section class="card"><h2>周期ごとの当選率 <small>今日の記録</small></h2>
-  <div class="tblwrap"><table><tr><th>周期</th><th>当選/到達</th><th>今日</th><th>設定1 解析</th><th>設定6 実戦 ${KNOWN[0].date}</th></tr>${rows}</table></div>
-  <p class="note">設定6の目安は一撃ショールームとこの日の実戦を合わせて 1周期目48%・2周期目55%・3周期目以降45% と置いて計算（重み0.4）。6周期目は天井なので使わない。</p></section>
-  <section class="card"><h2>紫炎 <small>3周期目以降の突入率に設定差あり（数値は未判明）</small></h2>
-  <div class="tblwrap"><table><tr><th></th><th>発生</th><th>うち当選</th><th>到達周期数</th></tr>
-  <tr><td>1・2周期目</td><td>${S.sh.lo[0]}</td><td>${S.sh.lo[1]}</td><td>${S.reach[0]+S.reach[1]}</td></tr>
-  <tr><td>3周期目以降</td><td>${S.sh.hi[0]}</td><td>${S.sh.hi[1]}</td><td>${S.reach.slice(2).reduce((a,b)=>a+b,0)}</td></tr></table></div>
-  <p class="note">設定1の紫炎のAT期待度は61.4%（周期天井込み）。設定別の突入率が出たら計算に入れる。</p></section>
-  <section class="card"><h2>1周期目の到達pt</h2>
-  <p class="note">${ptK.length?ptK.map(k=>`${k}pt：${S.pt1[k]}回`).join('　'):'まだ記録なし'}</p>
-  <p class="note">設定6（${KNOWN[0].date}）：${Object.keys(KSTAT.pt1).sort((a,b)=>a-b).map(k=>`${k}pt ${KSTAT.pt1[k]}回`).join('　')}</p></section>
+  <section class="card"><h2>規定周期の当選率 <small>紫炎で当たった周期は除く</small></h2>
+  <div class="tblwrap"><table><tr><th>周期</th><th>当選/到達</th><th>今日</th><th>低設定</th><th>5・6</th><th>設定6 ${KNOWN[0].date}</th></tr>${rows}</table></div>
+  <p class="note">2・3周期目に差が大きい（5・6は3周期までに規定だけで72.8%、低設定は49.1%）。重み0.5。</p></section>
+  <section class="card"><h2>紫炎率</h2>
+  <div class="tblwrap"><table><tr><th>周期</th><th>紫炎/到達</th><th>今日</th><th>低設定</th><th>5・6</th></tr>${shRows}</table></div>
+  <p class="note">1・2周期目はほぼ差なし（2周期目は低設定のほうが多い）。3・4周期目で約2倍。紫炎ボタンを押さなかった周期は「紫炎なし」として数える。重み0.4。</p></section>
+  <section class="card"><h2>1周期の規定ポイント <small>いちばん効く要素</small></h2>
+  <div class="tblwrap"><table><tr><th>pt</th><th>回数</th><th>今日</th><th>低設定</th><th>5・6</th></tr>${ptRow(PT1,S.pt1,t1)}</table></div>
+  <p class="note">50ptは約1.8倍、100ptは5倍以上、ゲーム外は14倍。表にないptは使わない。重み0.6。</p></section>
+  <section class="card"><h2>2周期以降の規定ポイント</h2>
+  <div class="tblwrap"><table><tr><th>pt</th><th>回数</th><th>今日</th><th>低設定</th><th>5・6</th></tr>${ptRow(PT2,S.pt2,t2)}</table></div>
+  <p class="note">100pt（約2倍）とゲーム外以外はほとんど差なし。ゲーム外の率は1周期の値を流用した仮置き。重み0.3。</p></section>
   <section class="card"><h2>今日の履歴 <small>${st.log.length}件</small></h2>
   ${hist?`<div class="tblwrap"><table><tr><th>#</th><th>G数</th><th>到達pt</th><th>当選</th><th>ストラップ</th></tr>${hist}</table></div><button class="danger" data-act="poplog">最後の1件を消す</button>`:'<p class="note">当選を押すとここに並ぶ。</p>'}</section>`;
 }
@@ -331,7 +356,7 @@ function viewResult(r,r0){
   const conf=CONF.filter(c=>st.c[c[0]]>0).map(c=>`${c[1]}（${c[4]}）`);
   return `<button class="shotbtn" id="shotBtn">ここまでのデータを画像で保存</button>
   <section class="card"><h2>判定</h2>
-  <div class="big"><div><span>設定4以上</span><b class="acc">${(r.hi*100).toFixed(0)}%</b></div><div><span>周期・ボイスなし</span><b>${(r0.hi*100).toFixed(0)}%</b></div><div><span>一番高い</span><b>設定${best}</b></div></div>
+  <div class="big"><div><span>設定4以上</span><b class="acc">${(r.hi*100).toFixed(0)}%</b></div><div><span>集計値・ボイスなし</span><b>${(r0.hi*100).toFixed(0)}%</b></div><div><span>一番高い</span><b>設定${best}</b></div></div>
   <div class="bars">${bars}</div>
   ${conf.length?`<p class="note">確定・否定：${esc(conf.join('、'))}${kills.length?' → 設定'+kills.join('・')+'を除外':''}</p>`:''}
   </section>
@@ -341,7 +366,8 @@ function viewResult(r,r0){
   <section class="card"><h2>出どころ</h2><ul class="src">
   <li><a href="https://nana-press.com/kaiseki/machine/1160/37314/" target="_blank" rel="noopener">なな徹 設定判別まとめ</a>・<a href="https://nana-press.com/kaiseki/machine/1160/36410/" target="_blank" rel="noopener">スペック</a></li>
   <li><a href="https://1geki.jp/slot/l_otome5/0/" target="_blank" rel="noopener">一撃 設定差・設定判別</a></li>
-  <li><a href="https://pachimo.altema.jp/lotome5settei" target="_blank" rel="noopener">パチーモ 設定差一覧</a></li></ul></section>
+  <li><a href="https://pachimo.altema.jp/lotome5settei" target="_blank" rel="noopener">パチーモ 設定差一覧</a></li>
+  <li><a href="https://note.com/slotlover_135/n/ndd2f7e07e273" target="_blank" rel="noopener">GEMちょ note（周期・規定pt・紫炎・カシン20Gの独自集計）</a></li></ul></section>
   <section class="card"><h2>リセット</h2><p class="note">全カウントとゲーム数を消す。</p><button class="danger" id="resetBtn">データを全部消す</button></section>`;
 }
 
@@ -393,7 +419,7 @@ function drawShot(ctx){
   text(`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}　総G ${st.total||'--'}　通常G ${NG.n||'--'}${NG.est?'（総G×0.63）':''}`,P,y+30,26,IC.mu);y+=50;
   // 判定
   head('判定');
-  text('設定4以上',P,y+26,24,IC.mu);text('周期・ボイスなし',P+330,y+26,24,IC.mu);text('一番高い',P+700,y+26,24,IC.mu);y+=34;
+  text('設定4以上',P,y+26,24,IC.mu);text('集計値・ボイスなし',P+330,y+26,24,IC.mu);text('一番高い',P+700,y+26,24,IC.mu);y+=34;
   const best=SS.reduce((b,s)=>r.P[s]>r.P[b]?s:b,1);
   text((r.hi*100).toFixed(0)+'%',P,y+70,76,IC.em,800,'left',ID);text((r0.hi*100).toFixed(0)+'%',P+330,y+70,76,IC.fg,800,'left',ID);text('設定'+best,P+700,y+70,64,IC.fg,800,'left',ID);y+=100;
   SS.forEach(s=>{const dead=!r.alive[s],bw=IN-110-120;ctx.globalAlpha=dead?.4:1;text('設定'+s,P,y+28,26,IC.fg,s===best?700:400);
@@ -404,16 +430,18 @@ function drawShot(ctx){
   // 通常時
   head('通常時');
   kv([['AT初当り（BN込）',`${H}回 ${frac(H,NG.n)}`],['乙女ボーナス',`${g('bon')}回 ${H?pct(g('bon'),H):''}`],
-      ['乙女アタック',`${g('oa')}/${g('pt0')} ${pct(g('oa'),g('pt0'))}`],['強カワチャンス',`${g('kawa')}回 ${frac(g('kawa'),NG.n)}`],
+      ['乙女アタック',`${g('oa')}/${g('pt0')} ${pct(g('oa'),g('pt0'))}`],['カシン20G',`${g('k20')}/${g('k20')+g('k20n')}`],['インチキ勝利',`${g('kinchiki')}/${g('kloss')}`],['強カワチャンス',`${g('kawa')}回 ${frac(g('kawa'),NG.n)}`],
       ['ストラップ ノブ/ゴエ/ヒデ',`${g('sp_nobu')}/${g('sp_goe')}/${g('sp_hide')}`],['本能寺の変',`${g('honno')}回`]]);
   // 周期
   if(st.log.length){
     head('周期ごとの当選');
-    table(['周期','当選/到達','今日','設定1','設定6実戦'],[0,1,2,3,4].filter(i=>S.reach[i]).map(i=>[`${i+1}周期`,`${S.win[i]}/${S.reach[i]}`,pct(S.win[i],S.reach[i]),Math.round(CY1[cIdx(i+1)]*100)+'%'+(i>=2?'+':''),pct(KSTAT.win[i],KSTAT.reach[i])]),
+    table(['周期','当選/到達','今日','低設定','5・6'],[0,1,2,3,4].filter(i=>S.reach[i]).map(i=>[`${i+1}周期`,`${S.win[i]}/${S.reach[i]}`,pct(S.win[i],S.reach[i]),(N_CYC.lo[i]*100).toFixed(1)+'%',(N_CYC.hi[i]*100).toFixed(1)+'%']),
       [P,P+330,P+560,P+780,P+IN],['left','right','right','right','right']);
     y+=6;text(`紫炎　1・2周期目 ${S.sh.lo[0]}回（当選${S.sh.lo[1]}）　3周期目以降 ${S.sh.hi[0]}回（当選${S.sh.hi[1]}）`,P,y+28,26,IC.fg);y+=46;
+    const p1=Object.keys(PT1).map(k=>`${k==='-1'?'外':k} ${S.pt1[k]||0}`).join('・');
+    text(`1周期の規定pt　${p1}`,P,y+28,26,IC.fg);y+=46;
     head(`履歴（${st.log.length}件）`);
-    table(['#','G数','到達pt','当選','ストラップ'],st.log.map((h,i)=>[i+1,h.g||'',h.cy.map(c=>(c.pt||'?')+(c.sh?SH_NM[c.sh].slice(2):'')).join('・')||'—',h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how],h.mode?MODE_NM[h.mode]:'']),
+    table(['#','G数','到達pt','当選','ストラップ'],st.log.map((h,i)=>[i+1,h.g||'',h.cy.map(c=>ptName(c.pt)+(c.sh?SH_NM[c.sh].slice(2):'')).join('・')||'—',h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how],h.mode?MODE_NM[h.mode]:'']),
       [P,P+150,P+260,P+IN-190,P+IN],['left','right','left','right','right']);
   }
   // 示唆
