@@ -52,7 +52,8 @@ h2 small{font-weight:400;color:var(--muted);font-size:12px;letter-spacing:0}
   display:flex;flex-direction:column;justify-content:space-between;gap:2px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .tile:active{transform:scale(.97)}
 .tile:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
-.tile .nm{font-size:12.5px;line-height:1.3;font-weight:500}
+.tile .nm{font-size:12.5px;line-height:1.3;font-weight:500;padding-right:2px}
+.tile{padding-bottom:22px}
 .tile .ct{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
 .tile .rt{position:absolute;right:8px;bottom:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tile.conf{border-color:var(--ember)}
@@ -94,7 +95,8 @@ th{font-weight:500;color:var(--muted);font-size:12px}
 .tile.win{border-color:var(--hi)}
 .tile:disabled{opacity:.4}
 td small{color:var(--muted)}
-nav.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+nav.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (min-width:520px){nav.tabs{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .bbin button{font:inherit;font-weight:700;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:10px 6px;cursor:pointer}
 .bbin button:disabled{opacity:.4}
 #minusBtn[aria-pressed="true"]{background:var(--warn);border-color:var(--warn);color:var(--panel)}
@@ -187,7 +189,7 @@ const CONF=[
  ['s_ka','スタンプ「可」',2,[],'2以上'],['s_kichi','スタンプ「吉」',3,[],'3以上'],['s_ryo','スタンプ「良」',4,[],'4以上'],
  ['s_yu','スタンプ「優」',5,[],'5以上'],['s_kyoku','スタンプ「極」',6,[],'6'],
  ['m222','222枚OVER',2,[],'2以上'],['m333','333枚OVER',3,[],'3以上'],['m444','444枚OVER',4,[],'4以上'],['m555','555枚OVER',5,[],'5以上'],['m666','666枚OVER',6,[],'6'],
- ['e_gold','乙女集合（金背景）',2,[],'2以上'],['e_red','乙女集合（赤背景）なのに天国じゃなかった',4,[],'4以上'],
+ ['as_gold','乙女集合（金背景）',2,[],'2以上'],['e_red','乙女集合（赤背景）なのに天国じゃなかった',4,[],'4以上'],
  ['e_four','乙女4人（イエヤス・シンゲン・カンスケ・ヨシモト）なのに通常Aだった',4,[],'4以上'],
  ['haruru','ハルルナPUSH',4,[],'4以上'],
  ['n_blue','凪「一味違いますね」（青）',2,[],'2以上'],['n_green','凪「何やら不思議な気配です！」（緑）',3,[],'3以上'],
@@ -196,9 +198,9 @@ const CONF=[
 const CMAP={};CONF.forEach(c=>CMAP[c[0]]=c);
 
 /* ---------- 計算 ---------- */
-const W={hit:1,bon:.7,oa:1,cyc:.5,pt1:.6,pt2:.3,shinen:.4,kashin:.6,voice:.4};
+const W={atend:.3,hit:1,bon:.7,oa:1,cyc:.5,pt1:.6,pt2:.3,shinen:.4,kashin:.6,voice:.4};
 const FNAME={hit:'AT初当り',bon:'初当りのうち乙女ボーナス',oa:'0pt到達時の乙女アタック',cyc:'規定周期の当選（集計値）',pt1:'1周期の規定ポイント（集計値）',
-  pt2:'2周期以降の規定ポイント（集計値）',shinen:'1〜4周期の紫炎率（集計値）',kashin:'カシン20G・インチキ勝利（集計値）',voice:'ゴエモンボイス（仮置き）'};
+  pt2:'2周期以降の規定ポイント（集計値）',shinen:'1〜4周期の紫炎率（集計値）',kashin:'カシン20G・インチキ勝利（集計値）',voice:'ゴエモンボイス（仮置き）',atend:'AT終了画面のデフォルト率（体感・仮置き）'};
 const EPS=1e-9;
 const bin=(k,n,p)=>{if(n<=0)return 0;p=Math.min(Math.max(p,EPS),1-EPS);return k*Math.log(p)+(n-k)*Math.log(1-p);};
 function normalG(st){const T=+st.total||0,N=+st.normal||0;return N>0?{n:N,est:false}:(T>0?{n:Math.round(T*.63),est:true}:{n:0,est:false});}
@@ -218,6 +220,7 @@ function factors(st,opt){
     if(L.some(h=>h.cy.slice(1).some(c=>ptP(PT2,c.pt,1)!=null))) f.pt2=s=>L.reduce((a,h)=>{h.cy.slice(1).forEach(c=>{const p=ptP(PT2,c.pt,s);if(p)a+=Math.log(p);});return a;},0);
   }
   if(opt.cyc&&(g('k20')+g('k20n')+g('kloss')>0)) f.kashin=s=>bin(g('k20'),g('k20')+g('k20n'),mix(KASHIN.k20[0],KASHIN.k20[1],s))+bin(Math.min(g('kinchiki'),g('kloss')),g('kloss'),mix(KASHIN.inchiki[0],KASHIN.inchiki[1],s));
+  if(opt.voice){const d=g('as_def'),n=AS_KEYS.reduce((a,k)=>a+g(k[0]),0);if(n) f.atend=s=>bin(d,n,mix(AS_DEF[0],AS_DEF[1],s));}
   if(opt.voice){let n=0;GV.forEach(v=>n+=g(v[0]));if(n) f.voice=s=>GV.reduce((a,v)=>a+g(v[0])*Math.log(GVT[s][v[0]]),0);}
   return f;
 }
@@ -242,7 +245,7 @@ const undo=[];let minus=false;
 const snap=()=>{undo.push(JSON.stringify({c:st.c,log:st.log,cur:st.cur}));if(undo.length>60)undo.shift();};
 const OPT={voice:true,cyc:true},OPT0={voice:false,cyc:false};
 
-const TABS=[['normal','通常時'],['cycle','周期'],['ending','ボイス'],['conf','確定系'],['result','判定']];
+const TABS=[['normal','通常時'],['cycle','周期'],['screen','終了画面'],['ending','ボイス'],['conf','確定系'],['result','判定']];
 const $=id=>document.getElementById(id);
 const app=$('app');
 const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
@@ -347,6 +350,22 @@ function cycAct(a,v){
   else if(a==='poplog'){if(!st.log.length)return;snap();st.log.pop();}
   save();render();
 }
+// AT終了画面。デフォルト（ノブナガ）の出現率に設定差がある、というのはユーザーの体感（解析・集計の裏付けなし）。低設定60%・5・6 45%と仮置き、重み0.3
+const AS_DEF=[.60,.45];
+const AS_KEYS=[['as_def','ノブナガ（デフォルト）',''],['as_mh','マサムネ・ヒデヨシ','B以上'],['as_mds','モトナリ・ドウセツ・ソウリン','B・100G'],
+ ['as_enemy','敵キャラ集合','ヨシテル'],['as_four','乙女4人（イエヤス・シンゲン・カンスケ・ヨシモト）','B濃厚'],['as_red','乙女集合（赤背景）','天国'],['as_gold','乙女集合（金背景）','2以上']];
+function viewScreen(){
+  const g=k=>st.c[k]||0,n=AS_KEYS.reduce((a,k)=>a+g(k[0]),0),nd=n-g('as_def');
+  return `<section class="card"><h2>AT終了画面 <small>ATが終わるたびに1つ押す</small></h2>
+  <div class="big"><div><span>デフォルト以外</span><b class="acc">${n?pct(nd,n):'--'}</b></div><div><span>合計</span><b>${n}回</b></div></div>
+  <div class="grid">${AS_KEYS.map(([k,l,m])=>tile(k,l,{rt:m?m:(n?pct(g(k),n):''),conf:k==='as_gold'})).join('')}</div>
+  <p class="note">「デフォルトが出にくいほど高設定」は体感ベースの仮置き（低設定60%・5・6 45%、重み0.3）。解析サイトには数値がなく、noteの集計では「差はなさそう」とされている。判定タブの「集計値・ボイスなし」には入らない。</p>
+  <p class="note">右下は示唆：B以上＝周期テーブル通常B以上、B・100G＝通常B以上＋1周期目100G以内、ヨシテル＝ストラップ「ヨシテル」濃厚、B濃厚＝通常B以上濃厚、天国＝天国濃厚、2以上＝天国＋設定2以上濃厚（押すと設定2以上として扱う）。</p></section>
+  <section class="card"><h2>あとで判明したら押す <small>条件付きの確定</small></h2>
+  <div class="grid">${CONF.filter(c=>c[0]==='e_red'||c[0]==='e_four').map(c=>tile(c[0],c[1],{conf:1,rt:c[4]})).join('')}</div></section>
+  <section class="card"><h2>ボーナス終了画面のスタンプ</h2>
+  <div class="grid">${CONF.filter(c=>c[0].startsWith('s_')).map(c=>tile(c[0],c[1],{conf:1,rt:c[4]})).join('')}</div></section>`;
+}
 function viewEnding(){
   return `<section class="card"><h2>ゴエモンボイス <small>エンディング中のレア役でPUSH</small></h2>
   <div class="grid">${GV.map(v=>tile(v[0],v[1],{rt:v[2]})).join('')}</div>
@@ -356,8 +375,8 @@ function viewEnding(){
 }
 function viewConf(){
   const grp=(t,pre,note)=>`<section class="card"><h2>${t}${note?` <small>${note}</small>`:''}</h2><div class="grid">${CONF.filter(c=>pre.some(p=>c[0].startsWith(p))).map(c=>tile(c[0],c[1],{conf:1,rt:c[4]})).join('')}</div></section>`;
-  return grp('ボーナス終了画面のスタンプ',['s_'],'示唆内容は推察を含む')+grp('獲得枚数表示',['m'],'従来機種を参考にした値')+
-    grp('AT終了画面',['e_'],'天国・通常Aが判明してから押す')+grp('その他',['haruru','n_'],'凪のセリフは1000Gごとに切り替わる');
+  return grp('獲得枚数表示',['m'],'従来機種を参考にした値')+
+    grp('その他',['haruru','n_'],'凪のセリフは1000Gごとに切り替わる');
 }
 function viewResult(r,r0){
   const a=r.alive,best=SS.reduce((b,s)=>r.P[s]>r.P[b]?s:b,1);
@@ -390,7 +409,7 @@ function render(){
   const best=SS.reduce((b,s)=>r.P[s]>r.P[b]?s:b,1);
   $('mini').innerHTML=SS.map(s=>`<div class="${r.alive[s]?'':'dead'}${s===best?' best':''}">${s}:${(r.P[s]*100).toFixed(0)}</div>`).join('');
   $('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${st.tab===k}" data-tab="${k}">${l}</button>`).join('');
-  app.innerHTML=st.tab==='normal'?viewNormal():st.tab==='cycle'?viewCycle():st.tab==='ending'?viewEnding():st.tab==='conf'?viewConf():viewResult(r,r0);
+  app.innerHTML=st.tab==='normal'?viewNormal():st.tab==='cycle'?viewCycle():st.tab==='screen'?viewScreen():st.tab==='ending'?viewEnding():st.tab==='conf'?viewConf():viewResult(r,r0);
   $('undoBtn').disabled=!undo.length;
 }
 function bump(k){
@@ -458,6 +477,7 @@ function drawShot(ctx){
     table(['#','G数','到達pt','当選','ストラップ'],st.log.map((h,i)=>[i+1,h.g||'',h.cy.map(c=>ptName(c.pt)+(c.sh?SH_NM[c.sh].slice(2)+(c.stock?'本':''):'')).join('・')||'—',h.how==='cycle'?h.cy.length+'周期':HOW_NM[h.how],h.mode?MODE_NM[h.mode]:'']),
       [P,P+150,P+260,P+IN-190,P+IN],['left','right','left','right','right']);
   }
+  { const n=AS_KEYS.reduce((a,k)=>a+g(k[0]),0); if(n){head('AT終了画面');wrap(AS_KEYS.filter(k=>g(k[0])).map(k=>`${k[1]} ${g(k[0])}`).join('、')+`（デフォルト以外 ${pct(n-g('as_def'),n)}）`,P,26,IC.fg,IN,40);} }
   // 示唆
   const vs=GV.filter(v=>g(v[0])).map(v=>`${v[2]} ${g(v[0])}`),cf=CONF.filter(c=>g(c[0])).map(c=>`${c[1]}（${c[4]}）`);
   if(vs.length||cf.length){head('示唆・確定');if(vs.length)wrap('ゴエモンボイス：'+vs.join('、'),P,26,IC.fg,IN,40);if(cf.length)wrap('確定・否定：'+cf.join('、'),P,26,IC.fg,IN,40);}
